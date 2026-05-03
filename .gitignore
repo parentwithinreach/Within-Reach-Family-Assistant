@@ -1,0 +1,12 @@
+# Client-specific config — never committed
+variables.md
+household.md
+
+# Internal planning docs
+*.html
+
+# OS
+.DS_Store
+
+# Future client config files
+client-config/

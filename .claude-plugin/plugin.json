@@ -1,0 +1,10 @@
+{
+  "name": "within-reach-family-assistant",
+  "description": "Household management assistant for families. Handles WhatsApp intake, bill tracking, travel planning, and points management.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Nikki Phua",
+    "email": "parentwithin.reach@gmail.com"
+  },
+  "skills": ["./skills/"]
+}
