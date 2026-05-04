@@ -82,7 +82,23 @@ Add database names to variables.md:
 
 ---
 
-## [ON CALL] 6. Complete household.md (20 min)
+## [ON CALL] 6. Parse existing household spreadsheet (10 min, if applicable)
+
+If the client has an existing Excel or CSV file with their household information, run this before filling in household.md and the Notion databases manually — it replaces most of the data entry.
+
+1. Ask the client to share their spreadsheet into the Claude chat
+2. Open `prompts/intake/excel-intake.md` and run the prompt
+3. Claude will output three structured tables: vendors, members, activities
+4. Review the output with the client — correct vendor names, aliases, roles
+5. Copy each table into the corresponding Notion database
+6. Paste the activities reference into household.md
+7. Address the gaps report — collect missing information from the client verbally
+
+After this step, household.md and Notion databases may be largely complete. Skip or abbreviate Steps 7–9 for any data already captured.
+
+---
+
+## [ON CALL] 7. Complete household.md (20 min, or top up after Step 6)
 
 ```bash
 cp household.template.md household.md
@@ -108,7 +124,7 @@ This is the most time-consuming part. Don't rush it — this table drives the de
 
 ---
 
-## [ON CALL] 7. Populate the Vendor Table (15 min)
+## [ON CALL] 8. Populate the Vendor Table (15 min, or top up after Step 6)
 
 In Notion, open the Vendor Table and add a row for every regular bill and expense. Work through the list with the client:
 
@@ -135,7 +151,7 @@ For each row, get:
 
 ---
 
-## [ON CALL] 8. Populate the Household Members table (10 min)
+## [ON CALL] 9. Populate the Household Members table (10 min, or top up after Step 6)
 
 Add a row for each household member: both parents, all children, involved grandparents, helper(s).
 
@@ -147,7 +163,7 @@ Sensitive data — confirm the client is comfortable with this being in Notion. 
 
 ---
 
-## [ON CALL] 9. Set up Gmail filter (5 min)
+## [ON CALL] 10. Set up Gmail filter (5 min)
 
 In the client's Gmail (screen share):
 1. Settings (gear icon) → See all settings → Filters and Blocked Addresses → Create a new filter
@@ -162,7 +178,7 @@ Test: send a dummy email with "invoice" in the subject to the client's Gmail. Co
 
 ---
 
-## [ON CALL] 10. Set up Google Calendar sub-calendars (5 min)
+## [ON CALL] 11. Set up Google Calendar sub-calendars (5 min)
 
 In the client's Google Calendar:
 1. Left sidebar → + next to Other calendars → Create new calendar
@@ -236,11 +252,19 @@ In Claude Desktop → Settings → MCP Servers, connect:
 ## [CLIENT MAC] 15. Test run (15 min)
 
 ### Test 1 — WhatsApp intake
-1. On the client's phone, take a screenshot of any invoice or bill (real or dummy)
-2. AirDrop it to the Mac
-3. Share it into the Claude project chat
-4. Verify: Claude classifies it, logs a Notion row, creates a calendar reminder
-5. Check the Notion Household Tracker — confirm the row is correct
+1. On the client's phone, install the Claude app and sign into the shared household account
+2. Open the household project in the Claude app
+3. Take a screenshot of any invoice or bill (real or dummy)
+4. Share it into the project chat from the Claude app
+5. Verify: Claude classifies it, logs a Notion row, creates a calendar reminder
+6. Check the Notion Household Tracker — confirm the row is correct
+
+**MCP check:** if Claude parses the image but does not log to Notion or create a calendar event,
+the MCP connections are not carrying across to the mobile session. In this case:
+- Check that MCPs are configured at the project level, not session level
+- As a fallback, the client can share WA screenshots by opening claude.ai in their phone browser
+  and accessing the project from there
+- Note the outcome and advise the client accordingly
 
 ### Test 2 — Email intake
 1. Forward any invoice to the forwarding address

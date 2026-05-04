@@ -19,11 +19,11 @@ It also monitors your household members' document expiry dates (IC, work permit)
 
 **Two actions. That's it.**
 
-### 1. WhatsApp — share directly to Claude
+### 1. WhatsApp — share directly from your phone
 
-When a school, tutor, activity centre, or anyone sends you something on WhatsApp — a bill, a schedule change, a fee notice — forward or screenshot it to Claude.
+When a school, tutor, activity centre, or anyone sends you something on WhatsApp — a bill, a schedule change, a fee notice — screenshot it and share it into Claude from your phone.
 
-Claude will classify it, log it, and set a reminder. You don't need to say anything. Just share it.
+Open the Claude app → your household project → share the image. You don't need to say anything. Claude classifies it, logs it, and sets a reminder.
 
 ### 2. Email — forward to your household address
 

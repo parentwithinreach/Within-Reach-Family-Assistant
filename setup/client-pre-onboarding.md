@@ -5,6 +5,14 @@ Your setup call takes about 90 minutes. The more prepared you are, the faster it
 
 ---
 
+## Before the call — if you have a household spreadsheet
+
+If you already have an Excel or Google Sheets file with your bills, family details, or activity schedule, share it with us before the call or have it ready to share at the start. Claude can read it and extract the data directly — this cuts the setup time significantly.
+
+No specific format required. Whatever you already have works.
+
+---
+
 ## What to prepare
 
 ### Your household bills and expenses
@@ -93,7 +101,7 @@ Please have login access to these on your Mac during the call:
 Once everything is live, your assistant runs mostly on its own. There are only two things you actively do:
 
 **1. Share WhatsApp messages with Claude**
-When a school, vendor, or activity centre sends you something on WhatsApp — a bill, a schedule change, a fee notice — screenshot it and share it directly to Claude on your Mac. Claude handles the rest.
+When a school, vendor, or activity centre sends you something on WhatsApp — a bill, a schedule change, a fee notice — screenshot it and share it directly into Claude from your phone. Open the Claude app, go to your household project, and share the image. Claude handles the rest.
 
 **2. Forward emails to your household inbox**
 Bills and invoices that come to your personal email can be forwarded to your household assistant address. Your email will be set up to do most of this automatically — you'll only need to forward manually for anything the filter misses.
