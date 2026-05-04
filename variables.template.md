@@ -8,6 +8,8 @@ CLIENT_WORKSPACE_FOLDER=
 NOTION_DATABASE=
 VENDOR_DATABASE=
 MEMBERS_DATABASE=
+DOCUMENTS_DATABASE=
+RENEWAL_PROCEDURES_DATABASE=
 
 # Calendar sub-calendars — must exist in the household Google Calendar account
 CALENDAR_FAMILY=Family
@@ -15,9 +17,12 @@ CALENDAR_KIDS=Kids
 CALENDAR_HOUSEHOLD=Household
 CALENDAR_MEDICAL=Medical
 
-# Reminder defaults
+# Bill / deadline reminder defaults
 FIRST_REMINDER_DAYS=7
 SECOND_REMINDER_DAYS=2
+
+# Document renewal reminder defaults
+DOC_RENEWAL_LEAD_DAYS=180
 ID_EXPIRY_REMINDER_DAYS=60
 
 # Email intake

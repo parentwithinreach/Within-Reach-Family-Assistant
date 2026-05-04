@@ -7,9 +7,9 @@ Your setup call takes about 90 minutes. The more prepared you are, the faster it
 
 ## Before the call — if you have a household spreadsheet
 
-If you already have an Excel or Google Sheets file with your bills, family details, or activity schedule, share it with us before the call or have it ready to share at the start. Claude can read it and extract the data directly — this cuts the setup time significantly.
+If you already have an Excel or Google Sheets file with your bills, family details, or activity schedule, place it in your shared Google Drive folder before the call. This cuts the setup time significantly.
 
-No specific format required. Whatever you already have works.
+Your personal information (IC numbers, medical details, contact numbers) will be entered directly into your private Notion workspace during the call — it will not go through any chat interface. Only non-sensitive data (vendor lists, activity schedules) is processed via Claude.
 
 ---
 

@@ -1,29 +1,45 @@
 # Excel Intake — Household Data Parser
-**Version:** v1
+**Version:** v2
 **Used during:** onboarding, when client has an existing household spreadsheet
 
 ---
 
-## Purpose
+## Data handling rule
 
-Reads a client-provided Excel or CSV file and extracts data into the three Notion databases and the household.md activities reference. Replaces manual data entry for clients who already have their household information organised in a spreadsheet.
+This prompt handles TWO categories of data differently:
+
+| Category | Data | Handling |
+|---|---|---|
+| **Non-sensitive** | Vendor names, amounts, activity schedules, pickup days | Parsed via Claude chat |
+| **Sensitive** | IC numbers, DOBs, medical info, work permit details, contact numbers | Parsed locally — never through Claude chat |
+
+Sensitive data goes directly from the client's Excel file into Notion. The operator enters it manually or via CSV import. It never appears in the Claude conversation.
 
 ---
 
-## How to run
+## Before running
 
-At the start of the onboarding call:
-1. Ask the client to share their Excel file into the Claude chat
-2. Type: `Parse this household spreadsheet for onboarding`
-3. Claude reads the file and outputs structured data for each database
-4. Review the output with the client, correct any mismatches, then import to Notion
+1. Ask the client to place their Excel file in the shared Google Drive folder
+2. Open it on your screen — this is your reference document throughout the call
+3. Identify which tabs or columns contain sensitive personal information
+4. Set those aside — you will enter them directly into Notion after this step
+
+---
+
+## How to run (non-sensitive data only)
+
+Share only the non-sensitive tabs or a sanitised export into Claude:
+1. Export or copy only the vendor/bills and activity schedule data — no personal info columns
+2. Share that into the Claude chat
+3. Run the prompt below
 
 ---
 
 ## Prompt
 
 ```
-I'm onboarding a new client and they've shared their existing household spreadsheet.
+I'm onboarding a new client and they've shared their household spreadsheet.
+This file contains non-sensitive data only — vendor/bills information and activity schedules.
 
 Read the entire file — all tabs and columns. Then do the following:
 
@@ -37,29 +53,13 @@ For each item, extract:
 - Recurrence (monthly / quarterly / annual / per term / one-off)
 - UEN or PayNow number if present
 - Account number if present
+- Which card they pay with if noted
 - Notes
 
-Output as a table ready to copy into Notion Vendor Table.
+Output as a table ready to copy into the Notion Vendor Table.
 Flag any entries where the vendor name is ambiguous or incomplete.
 
-STEP 2 — HOUSEHOLD MEMBERS DATA
-Find any data that looks like personal information for household members.
-For each person, extract:
-- Full name
-- Role (parent / child / grandparent / helper / other — infer from context)
-- Date of birth
-- ID number (IC, NRIC, FIN, passport, work permit)
-- ID expiry date
-- Contact number
-- Email
-- Emergency contact
-- Medical notes (allergies, conditions, medications)
-- School or employer
-
-Output as a table ready to copy into Notion Household Members table.
-Flag any entries where the role is unclear or information is incomplete.
-
-STEP 3 — ACTIVITIES REFERENCE
+STEP 2 — ACTIVITIES REFERENCE
 Find any data that looks like a regular schedule, activity list, or timetable.
 For each activity, extract:
 - Child name
@@ -73,22 +73,35 @@ For each activity, extract:
 Output in the Activities Reference format from household.md:
 [Child] | [Activity] | [Day] | [Time] | [Location] | [Items] | [Pickup person]
 
-STEP 4 — GAPS REPORT
-List everything that could not be extracted or was ambiguous:
-- Missing fields that will need to be filled in manually
-- Entries that need clarification from the client
-- Data found in the spreadsheet that doesn't map to any of the three databases above
-
-Keep the gaps report short — one line per gap, actionable.
+STEP 3 — GAPS REPORT
+List everything that could not be extracted or was ambiguous.
+One line per gap, actionable.
+Do not include anything that should be entered manually (personal information).
 ```
 
 ---
 
 ## After running
 
-1. Review the output with the client on screen share
-2. Correct any mismatches (vendor names, aliases, roles)
-3. Copy each table into the corresponding Notion database
-4. Fill the activities reference into household.md
-5. Address the gaps report — ask the client for missing information
-6. Continue with the standard onboarding runbook from Step 7 onwards
+1. Review vendor output with client — correct names, add aliases
+2. Copy vendor table into Notion Vendor Table
+3. Copy activities reference into household.md
+4. Address gaps report verbally with client
+
+---
+
+## Sensitive data — enter directly into Notion
+
+After the Claude step, open the Notion Household Members database and the client's Excel file side by side. Enter manually for each household member:
+
+- Full name and role
+- Date of birth
+- IC / NRIC / FIN / passport number and expiry
+- Contact number and email
+- Emergency contact
+- Medical notes (allergies, conditions, regular medications)
+- Doctor / clinic
+- Insurance policy number
+- For helpers: work permit number, expiry date, agency
+
+Do not paste this data into Claude at any point. The Excel file stays in the client's Google Drive folder as the source document.

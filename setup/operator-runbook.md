@@ -88,10 +88,10 @@ Fill in what you can before the call:
 
 ---
 
-## [PRE-CALL] 5. Build the three Notion databases (15 min)
+## [PRE-CALL] 5. Build the five Notion databases (20 min)
 
 Log into the client's Notion workspace (they should give you access before the call).
-Create three databases. Use exactly these names in variables.md.
+Create five databases. Use exactly these names in variables.md.
 
 ### Household Tracker
 Columns: Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin, Schedule Change) · Source (Title) · Amount (Text) · Due Date (Date) · Recurrence (Select: One-off, Monthly, Per term, Annual) · Action Required (Text) · Payment Link (URL) · UEN/PayNow (Text) · Payment Method (Select: Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other) · Card Used (Text) · Status (Select: Pending, Paid, Done, Cancelled) · Notes (Text)
@@ -100,28 +100,55 @@ Columns: Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin, Schedule
 Columns: Vendor Name (Title) · Aliases (Text) · Category (Select: Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government) · Status (Select: Active, Cancelled, On Hold) · UEN/PayNow (Text) · Payment Link (URL) · Typical Amount (Number) · Recurrence (Select: Monthly, Quarterly, Annual, Per Term, One-off) · Account Number (Text) · Preferred Payment Card (Text) · Vendor Email (Email) · Vendor Phone (Phone) · Notes (Text)
 
 ### Household Members
-Columns: Full Name (Title) · Role (Select: Parent, Child, Grandparent, Helper, Other) · Date of Birth (Date) · ID Number (Text) · ID Expiry (Date) · Contact Number (Phone) · Email (Email) · Emergency Contact (Text) · Medical Notes (Text) · Doctor/Clinic (Text) · Insurance Policy (Text) · School/Employer (Text) · Work Permit Number (Text) · Work Permit Expiry (Date) · Agency (Text) · Notes (Text)
+Columns: Full Name (Title) · Role (Select: Parent, Child, Grandparent, Helper, Other) · Date of Birth (Date) · Contact Number (Phone) · Email (Email) · Emergency Contact (Text) · Medical Notes (Text) · Doctor/Clinic (Text) · Insurance Policy (Text) · School/Employer (Text) · Notes (Text)
+
+### Documents
+One row per document. Linked to Household Members via a Relation field.
+Columns: Document Name (Title — e.g. "Passport — Singapore") · Holder (Relation → Household Members) · Document Type (Select: Passport, IC/NRIC, Birth Certificate, Driving Licence, Work Permit, Employment Pass, S Pass, Dependent's Pass, Long-Term Visit Pass, FIN, Other) · Country (Text) · Document Number (Text) · Issue Date (Date) · Expiry Date (Date) · Status (Select: Valid, Expired, Renewed, Cancelled) · Notes (Text)
+
+### Renewal Procedures
+One row per document type. **Maintained by the operator — not the client.** Claude reads this database when creating calendar renewal events. Update it here to change renewal links, steps, or processing times across all future calendar events.
+Columns: Document Type (Title — must match exactly: e.g. "Work Permit — Singapore", "Passport — United Kingdom") · Renewal URL (URL) · Required Documents (Text — one item per line) · Processing Time (Text — e.g. "4–6 weeks") · Issuing Authority (Text) · Steps (Text — numbered list) · Notes (Text — warnings, seasonal delays, exceptions) · Last Updated (Date)
+
+**Pre-populate Renewal Procedures before going live.** Starter rows to add:
+- Work Permit — Singapore → mom.gov.sg/passes-and-permits/work-permit-for-foreign-worker/renew
+- Employment Pass — Singapore → mom.gov.sg/passes-and-permits/employment-pass/renew
+- Dependent's Pass — Singapore → mom.gov.sg/passes-and-permits/dependants-pass/renew
+- Passport — Singapore → ica.gov.sg/documents/passport/renew-singapore-passport
+- IC/NRIC — Singapore → ica.gov.sg/documents/ic/update-nric
+
+Add more rows as you onboard clients with different document types.
 
 Add database names to variables.md:
 - `NOTION_DATABASE` = exact name of Household Tracker
 - `VENDOR_DATABASE` = exact name of Vendor Table
 - `MEMBERS_DATABASE` = exact name of Household Members
+- `DOCUMENTS_DATABASE` = exact name of Documents
+- `RENEWAL_PROCEDURES_DATABASE` = exact name of Renewal Procedures
 
 ---
 
-## [ON CALL] 6. Parse existing household spreadsheet (10 min, if applicable)
+## [ON CALL] 6. Parse existing household spreadsheet (15 min, if applicable)
 
-If the client has an existing Excel or CSV file with their household information, run this before filling in household.md and the Notion databases manually — it replaces most of the data entry.
+If the client has an existing Excel or CSV file, this step replaces most manual data entry.
+Open `prompts/intake/excel-intake.md` and follow the data handling rule there before proceeding.
 
-1. Ask the client to share their spreadsheet into the Claude chat
-2. Open `prompts/intake/excel-intake.md` and run the prompt
-3. Claude will output three structured tables: vendors, members, activities
-4. Review the output with the client — correct vendor names, aliases, roles
-5. Copy each table into the corresponding Notion database
-6. Paste the activities reference into household.md
-7. Address the gaps report — collect missing information from the client verbally
+**Non-sensitive data (via Claude):**
+1. Ask the client to place their spreadsheet in the shared Google Drive folder
+2. Open it on your screen — this is your reference throughout the call
+3. Export or copy only the vendor/bills and activity schedule columns — no personal info
+4. Share that sanitised extract into the Claude chat
+5. Run the prompt in `prompts/intake/excel-intake.md`
+6. Review output, correct vendor names and aliases, copy into Notion Vendor Table
+7. Copy activities reference into household.md
 
-After this step, household.md and Notion databases may be largely complete. Skip or abbreviate Steps 7–9 for any data already captured.
+**Sensitive data (directly into Notion — never through Claude):**
+8. Open Notion Household Members database and the client's Excel side by side
+9. Enter manually: names, DOBs, IC/FIN/passport numbers and expiries, contact numbers,
+   medical notes, insurance policies, work permit details for helpers
+10. The Excel file stays in Google Drive as the source document — do not paste into Claude
+
+After this step, skip or abbreviate Steps 8–9 for data already captured.
 
 ---
 
@@ -332,9 +359,11 @@ Walk through:
 
 ## Post-onboarding checklist
 
-- [ ] variables.md fully completed and saved
+- [ ] variables.md fully completed and saved (all five database names included)
 - [ ] household.md fully completed including all activities
-- [ ] All three Notion databases populated
+- [ ] All five Notion databases created: Household Tracker, Vendor Table, Household Members, Documents, Renewal Procedures
+- [ ] Renewal Procedures database pre-populated with document types relevant to this client
+- [ ] Documents database populated for all household members (via CSV import — never through Claude chat)
 - [ ] Gmail filter active and tested
 - [ ] Four Google Calendar sub-calendars created and shared
 - [ ] Claude project pointing to Google Drive folder

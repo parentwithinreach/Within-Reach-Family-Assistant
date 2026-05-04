@@ -1,6 +1,8 @@
 # Member Expiry Check — Shared Utility
 
-Runs as part of the daily 5:30am scan. Checks the household members table for upcoming document expiries and generates renewal reminders where needed.
+Runs as part of the daily 5:30am scan. Queries the Documents database for upcoming document expiries and generates a three-stage reminder sequence: 6 months out, 60 days out, and 2 days out.
+
+Calendar event descriptions are populated from the Renewal Procedures database — update that database to change renewal links, steps, or processing times across all future events.
 
 ---
 
@@ -8,66 +10,185 @@ Runs as part of the daily 5:30am scan. Checks the household members table for up
 
 | Variable | Description |
 |---|---|
-| MEMBERS_DATABASE | Notion database name for household members |
-| NOTION_DATABASE | Bill/deadline tracker — renewal reminders logged here |
-| CALENDAR_NAME | Calendar for renewal reminder events |
-| ID_EXPIRY_REMINDER_DAYS | Days before expiry to generate first reminder (default: 60) |
-| SECOND_REMINDER_DAYS | Days before expiry to generate second reminder (default: 2) |
+| DOCUMENTS_DATABASE | Notion database — one row per document |
+| RENEWAL_PROCEDURES_DATABASE | Notion database — renewal instructions per document type, operator-maintained |
+| NOTION_DATABASE | Household tracker — renewal reminders logged here |
+| CALENDAR_FAMILY | For passports, IC, birth certificates, driving licences |
+| CALENDAR_HOUSEHOLD | For work permits, employment passes, dependent passes |
+| DOC_RENEWAL_LEAD_DAYS | Days before expiry for first calendar alert (default: 180) |
+| ID_EXPIRY_REMINDER_DAYS | Days before expiry for Notion reminder row + second calendar alert (default: 60) |
+| SECOND_REMINDER_DAYS | Days before expiry for final calendar alert (default: 2) |
 
 ---
 
-## Step E1 — Query members table
+## Calendar routing by document type
 
-Open MEMBERS_DATABASE in Notion.
-Retrieve all rows where any of the following date fields are set:
-- ID Expiry
-- Work Permit Expiry
-
-For each row, check whether the expiry date falls within ID_EXPIRY_REMINDER_DAYS from today.
-
----
-
-## Step E2 — Check for existing reminder
-
-Before creating a new reminder, check NOTION_DATABASE for an existing row where:
-- Source matches `[Member Name] — [Document type]` (e.g. "Maria Santos — Work Permit")
-- Due Date matches the expiry date
-- Status is Pending
-
-If a reminder already exists: skip. Do not duplicate.
+| Document Type | Calendar |
+|---|---|
+| Passport · IC/NRIC · Birth Certificate · Driving Licence | CALENDAR_FAMILY |
+| Work Permit · Employment Pass · S Pass · Dependent's Pass · Long-Term Visit Pass · FIN | CALENDAR_HOUSEHOLD |
+| Other | CALENDAR_FAMILY |
 
 ---
 
-## Step E3 — Log renewal reminder to Notion
+## Step E1 — Query Documents database
 
-For each expiring document with no existing reminder, create a row in NOTION_DATABASE:
+Open DOCUMENTS_DATABASE in Notion.
+Retrieve all rows where:
+- Expiry Date is set, AND
+- Status = Valid
+
+For each document, calculate days until expiry. Flag documents where days until expiry falls within any of these windows:
+- Within DOC_RENEWAL_LEAD_DAYS (180 days) — 6-month alert
+- Within ID_EXPIRY_REMINDER_DAYS (60 days) — 60-day alert
+- Within SECOND_REMINDER_DAYS (2 days) — final alert
+
+---
+
+## Step E2 — Fetch renewal procedure
+
+For each document that requires an alert, look up its renewal procedure:
+
+Open RENEWAL_PROCEDURES_DATABASE. Find the row where Document Type matches the document (e.g. "Work Permit — Singapore", "Passport — UK").
+
+If a matching row is found, extract:
+- Renewal URL
+- Required Documents (checklist)
+- Processing Time
+- Issuing Authority
+- Steps (numbered list)
+- Notes (any warnings, seasonal delays, etc.)
+- Last Updated date
+
+If no matching row is found: use a fallback description — "Renewal procedure not on file. Contact operator to add."
+
+Store this procedure block — it will be inserted into calendar event descriptions in Steps E3, E4, and E5.
+
+---
+
+## Step E3 — Check for existing reminders
+
+For each document, check what has already been created to avoid duplicates.
+
+**Notion row:** check NOTION_DATABASE for an existing row where Source matches `[Holder Name] — [Document Type] — [Country]` and Due Date matches the expiry date. If found, skip Notion logging.
+
+**Calendar events:** check CALENDAR_FAMILY or CALENDAR_HOUSEHOLD for existing events titled with the document identifier. If a given stage's event already exists, skip that stage only — do not skip the others.
+
+---
+
+## Step E4 — Create 6-month calendar alert (DOC_RENEWAL_LEAD_DAYS)
+
+For documents expiring within 180 days where the 6-month alert has not been created:
+
+Open the appropriate calendar (from routing table above).
+Create a calendar event on the date that is DOC_RENEWAL_LEAD_DAYS before expiry:
+
+- **Title:** `Begin Renewal: [Document Type] — [Holder Name]`
+- **Description:**
+  ```
+  [Country] [Document Type] for [Holder Name] expires [expiry date].
+  Document number: [number].
+
+  Begin renewal now — allow [Processing Time] for processing.
+
+  RENEWAL PROCEDURE
+  Authority: [Issuing Authority]
+  Renew online: [Renewal URL]
+
+  Required documents:
+  [Required Documents — one item per line]
+
+  Steps:
+  [Steps — numbered list]
+
+  [Notes — if present]
+
+  Last updated: [Last Updated date]
+  ```
+
+This event has no additional reminder — it IS the reminder.
+
+---
+
+## Step E5 — Log Notion renewal reminder and create 60-day calendar alert
+
+For documents expiring within ID_EXPIRY_REMINDER_DAYS (60 days):
+
+**Log to NOTION_DATABASE** (if not already logged):
 
 | Field | Value |
 |---|---|
 | Type | Renewal |
-| Source | [Member Name] — [Document type] |
+| Source | [Holder Name] — [Document Type] — [Country] |
 | Amount | Leave blank |
 | Due Date | Expiry date |
 | Recurrence | One-off |
-| Action Required | Renew [document type] for [Member Name] before [expiry date] |
+| Action Required | Renew [Document Type] for [Holder Name] before [expiry date] |
 | Status | Pending |
-| Notes | Role: [Member role]. Expiry: [date]. |
+| Notes | Document number: [number]. Role: [role]. Issuing authority: [country]. |
+
+**Create 60-day calendar alert:**
+Open the appropriate calendar.
+Create a calendar event on the date that is ID_EXPIRY_REMINDER_DAYS before expiry:
+
+- **Title:** `Renewal Due: [Document Type] — [Holder Name]`
+- **Description:**
+  ```
+  Expires [expiry date]. 60 days remaining.
+  Document number: [number].
+
+  RENEWAL PROCEDURE
+  Authority: [Issuing Authority]
+  Renew online: [Renewal URL]
+
+  Required documents:
+  [Required Documents — one item per line]
+
+  Steps:
+  [Steps — numbered list]
+
+  [Notes — if present]
+
+  Last updated: [Last Updated date]
+  ```
 
 ---
 
-## Step E4 — Create calendar reminder
+## Step E6 — Create 2-day final calendar alert
 
-Open CALENDAR_FAMILY (default) or CALENDAR_HOUSEHOLD if the member is a Helper.
-Create an event on the expiry date:
-- Title: `Renewal Due: [Member Name] — [Document type]`
-- Reminder ID_EXPIRY_REMINDER_DAYS days before
-- Second reminder SECOND_REMINDER_DAYS days before
+For documents expiring within SECOND_REMINDER_DAYS (2 days) where the final alert has not been created:
+
+Open the appropriate calendar.
+Create a calendar event on the date that is SECOND_REMINDER_DAYS before expiry:
+
+- **Title:** `URGENT — Expires in 2 Days: [Document Type] — [Holder Name]`
+- **Description:**
+  ```
+  [Document Type] for [Holder Name] expires [expiry date].
+  Document number: [number].
+
+  RENEWAL PROCEDURE
+  Authority: [Issuing Authority]
+  Renew online: [Renewal URL]
+
+  Required documents:
+  [Required Documents — one item per line]
+
+  Steps:
+  [Steps — numbered list]
+
+  [Notes — if present]
+
+  Last updated: [Last Updated date]
+  ```
 
 ---
 
-## Step E5 — Confirm
+## Step E7 — Confirm
 
-This step runs silently during the automated 5:30am scan. Reminders appear in Notion and calendar.
+Automated 5:30am scan runs silently. All alerts appear in Notion and calendar.
 
-If run manually, output one line per reminder created:
-`Reminder set: [Member Name] — [Document type] | Expires [date] | Reminders on [dates]`
+If run manually, output one line per document processed:
+`[Holder Name] — [Document Type] ([Country]) | Expires [date] | Alerts: [list of dates created]`
+
+If no documents require action: `Document check complete — no new alerts.`
