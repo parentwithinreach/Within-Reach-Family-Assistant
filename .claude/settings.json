@@ -1,6 +1,8 @@
 {
+  "_notes": "Package names in args[] must be verified before first deployment. See setup/mcp-packages.md. Notion is confirmed. Google Calendar and Gmail are unverified placeholders.",
   "mcpServers": {
     "notion": {
+      "_verified": true,
       "command": "npx",
       "args": ["-y", "@notionhq/notion-mcp-server"],
       "env": {
@@ -8,8 +10,10 @@
       }
     },
     "google-calendar": {
+      "_verified": false,
+      "_action": "Replace args[] value with verified package name from setup/mcp-packages.md",
       "command": "npx",
-      "args": ["-y", "@anthropic-local-proxy/google-calendar-mcp"],
+      "args": ["-y", "UNVERIFIED-google-calendar-mcp-package"],
       "env": {
         "GOOGLE_CLIENT_ID": "${GOOGLE_CLIENT_ID}",
         "GOOGLE_CLIENT_SECRET": "${GOOGLE_CLIENT_SECRET}",
@@ -17,8 +21,10 @@
       }
     },
     "gmail": {
+      "_verified": false,
+      "_action": "Replace args[] value with verified package name from setup/mcp-packages.md",
       "command": "npx",
-      "args": ["-y", "@anthropic-local-proxy/gmail-mcp"],
+      "args": ["-y", "UNVERIFIED-gmail-mcp-package"],
       "env": {
         "GOOGLE_CLIENT_ID": "${GOOGLE_CLIENT_ID}",
         "GOOGLE_CLIENT_SECRET": "${GOOGLE_CLIENT_SECRET}",
