@@ -1,10 +1,11 @@
 {
   "name": "within-reach-family-assistant",
-  "description": "Household management assistant for families. Handles WhatsApp intake, bill tracking, travel planning, and points management.",
+  "description": "Household management assistant for busy families. Triages WhatsApp and email intake, tracks bills and deadlines, manages vendor records, monitors document expiry, and coordinates family scheduling across caregivers — all logged to Notion with Google Calendar reminders.",
   "version": "1.0.0",
   "author": {
     "name": "Nikki Phua",
     "email": "parentwithin.reach@gmail.com"
   },
-  "skills": ["./skills/"]
+  "skills": ["./skills/"],
+  "requiredIntegrations": ["notion", "google-calendar", "gmail"]
 }

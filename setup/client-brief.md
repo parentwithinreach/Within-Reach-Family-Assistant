@@ -1,0 +1,78 @@
+# Your Household Assistant — What You Need to Know
+
+Your assistant runs in the background. Most of the time you don't need to do anything. Here is everything you need to know.
+
+---
+
+## What it does automatically
+
+Every morning at 5:30am, your assistant scans your household email inbox and:
+- Logs any invoices, bills, or renewal notices to your Notion tracker
+- Sets calendar reminders ahead of due dates
+- Flags anything that looks unusual (wrong amount, unrecognised vendor)
+
+It also monitors your household members' document expiry dates (IC, work permit) and sets renewal reminders automatically.
+
+---
+
+## What you do
+
+**Two actions. That's it.**
+
+### 1. WhatsApp — share directly to Claude
+
+When a school, tutor, activity centre, or anyone sends you something on WhatsApp — a bill, a schedule change, a fee notice — forward or screenshot it to Claude.
+
+Claude will classify it, log it, and set a reminder. You don't need to say anything. Just share it.
+
+### 2. Email — forward to your household address
+
+Your household email address is: **[EMAIL_FORWARDING_ADDRESS]**
+
+When an invoice or bill arrives in your personal inbox, forward it to that address. Claude picks it up at 5:30am and handles the rest.
+
+Most regular bills will be set up to forward automatically — you may not need to do this manually at all.
+
+---
+
+## Your Notion tracker
+
+Everything logged by your assistant appears here: **[NOTION_DATABASE]**
+
+You can check it any time. Each entry shows what was received, the amount, the due date, and the status. Mark items as Paid when you've settled them — this keeps the tracker accurate and feeds into your points tracking if you've opted in.
+
+---
+
+## Paying a bill
+
+When you pay something, tell Claude:
+> "Paid the SingTel bill" or "Paid the school fee on my DBS card"
+
+Claude will update the Notion entry — Status: Paid, payment method, and card used. If you're on the points tracker, your card spend is logged automatically.
+
+---
+
+## If something looks wrong
+
+Tell Claude directly:
+> "Correct the SingTel amount to $120"
+> "Wrong due date on the Mediacorp bill, it's 30 June"
+> "Delete the last entry"
+
+Claude will fix only what you specify.
+
+---
+
+## Adding a new vendor
+
+If a bill arrives from someone new, Claude will flag it rather than guess:
+> "⚠ Unrecognised vendor: [name] — not in vendor table"
+
+Reply with the vendor name to confirm, or let your operator know and they'll add it to your vendor table.
+
+---
+
+## Who to contact
+
+For anything the assistant can't resolve, or if you notice a pattern of errors:
+**[Operator contact details]**
