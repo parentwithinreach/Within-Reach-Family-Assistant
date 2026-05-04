@@ -1,0 +1,286 @@
+# Operator Runbook — Client Onboarding
+**Within Reach Family Assistant**
+
+Follow this in order. Total time: 75–90 minutes.
+Sections marked [PRE-CALL] are done alone before the session.
+Sections marked [ON CALL] are done with the client on screen share.
+Sections marked [CLIENT MAC] are done on the client's machine.
+
+---
+
+## [PRE-CALL] 1. Create the Google Drive folder (5 min)
+
+1. Open Google Drive
+2. Create a new folder: `Within Reach — [Household Name]`
+3. Right-click → Share → add the client's Google account with Editor access
+4. Note the full local path on your machine (you'll need it for the clone):
+   - Typically: `~/Google Drive/My Drive/Within Reach — [Household Name]`
+
+---
+
+## [PRE-CALL] 2. Clone the repo (5 min)
+
+Open Terminal:
+
+```bash
+cd ~/Google\ Drive/My\ Drive/Within\ Reach\ —\ [Household\ Name]
+git clone https://github.com/parentwithinreach/Within-Reach-Family-Assistant.git .
+```
+
+If prompted: username `parentwithinreach`, password is your personal access token.
+
+Confirm the files are there:
+```bash
+ls
+```
+You should see: `CLAUDE.md`, `context/`, `skills/`, `variables.template.md`, `household.template.md`
+
+---
+
+## [PRE-CALL] 3. Create variables.md (5 min)
+
+```bash
+cp variables.template.md variables.md
+```
+
+Fill in what you can before the call:
+- `HOUSEHOLD_NAME` — family surname
+- `EMAIL_PROVIDER` — Gmail (confirm on call)
+- `EMAIL_MODE` — forwarding
+- Leave database names blank until Notion is built (Step 5)
+- Leave calendar names as defaults (Family, Kids, Household, Medical)
+
+---
+
+## [PRE-CALL] 4. Create the Gmail forwarding address (5 min)
+
+1. Go to gmail.com, sign into your operator Google account (or create a dedicated one)
+2. Create a new Gmail account: `[householdname].withinreach@gmail.com`
+   - e.g. `smiths.withinreach@gmail.com`
+3. Note the address — add it to `EMAIL_FORWARDING_ADDRESS` in variables.md
+
+---
+
+## [PRE-CALL] 5. Build the three Notion databases (15 min)
+
+Log into the client's Notion workspace (they should give you access before the call).
+Create three databases. Use exactly these names in variables.md.
+
+### Household Tracker
+Columns: Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin, Schedule Change) · Source (Title) · Amount (Text) · Due Date (Date) · Recurrence (Select: One-off, Monthly, Per term, Annual) · Action Required (Text) · Payment Link (URL) · UEN/PayNow (Text) · Payment Method (Select: Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other) · Card Used (Text) · Status (Select: Pending, Paid, Done, Cancelled) · Notes (Text)
+
+### Vendor Table
+Columns: Vendor Name (Title) · Aliases (Text) · Category (Select: Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government) · Status (Select: Active, Cancelled, On Hold) · UEN/PayNow (Text) · Payment Link (URL) · Typical Amount (Number) · Recurrence (Select: Monthly, Quarterly, Annual, Per Term, One-off) · Account Number (Text) · Preferred Payment Card (Text) · Vendor Email (Email) · Vendor Phone (Phone) · Notes (Text)
+
+### Household Members
+Columns: Full Name (Title) · Role (Select: Parent, Child, Grandparent, Helper, Other) · Date of Birth (Date) · ID Number (Text) · ID Expiry (Date) · Contact Number (Phone) · Email (Email) · Emergency Contact (Text) · Medical Notes (Text) · Doctor/Clinic (Text) · Insurance Policy (Text) · School/Employer (Text) · Work Permit Number (Text) · Work Permit Expiry (Date) · Agency (Text) · Notes (Text)
+
+Add database names to variables.md:
+- `NOTION_DATABASE` = exact name of Household Tracker
+- `VENDOR_DATABASE` = exact name of Vendor Table
+- `MEMBERS_DATABASE` = exact name of Household Members
+
+---
+
+## [ON CALL] 6. Complete household.md (20 min)
+
+```bash
+cp household.template.md household.md
+```
+
+Open household.md and work through it with the client on screen share:
+
+**Children** — name, school, year for each child
+
+**Parents** — confirm notification preferences, adjust if needed
+
+**Grandparents** — get exact pickup days from client. If variable week to week, note that and leave pickup routing to manual triage.
+
+**Helper** — name, departure lead time (ask: how many minutes before leaving does she need to start getting the kids ready? Default 30.)
+
+**Activities Reference** — go through every regular activity:
+- What day and time?
+- Where?
+- What does the child need to bring?
+- Who does pickup?
+
+This is the most time-consuming part. Don't rush it — this table drives the departure alerts and pickup routing.
+
+---
+
+## [ON CALL] 7. Populate the Vendor Table (15 min)
+
+In Notion, open the Vendor Table and add a row for every regular bill and expense. Work through the list with the client:
+
+- Utilities (electricity, water, internet, phone)
+- School fees — one row per school
+- Enrichment and tuition — one row per vendor
+- Subscriptions (Netflix, Spotify, etc.)
+- Insurance (home, car, life, helper)
+- Condo / estate management
+- Helper agency (if on monthly plan)
+- Medical (regular clinic, dental)
+- Government (season parking, road tax, etc.)
+
+For each row, get:
+- Canonical vendor name (exactly as it appears on invoices)
+- Aliases (any other names it might appear as — check past emails)
+- UEN / PayNow number (check a past invoice or the vendor's website)
+- Typical amount
+- Recurrence
+- Account number (their customer/account number with that vendor)
+- Which card they usually pay with (for points tracking)
+
+**Do not skip aliases.** This is the hallucination guardrail. "SP Group", "SP Services", and "Singapore Power" all need to resolve to one canonical row.
+
+---
+
+## [ON CALL] 8. Populate the Household Members table (10 min)
+
+Add a row for each household member: both parents, all children, involved grandparents, helper(s).
+
+For helpers: get work permit number and expiry date — this triggers the renewal reminder 60 days out.
+For grandparents and children: IC number and expiry if applicable.
+Medical notes: any allergies, regular medications, known conditions.
+
+Sensitive data — confirm the client is comfortable with this being in Notion. Their Notion workspace, their data.
+
+---
+
+## [ON CALL] 9. Set up Gmail filter (5 min)
+
+In the client's Gmail (screen share):
+1. Settings (gear icon) → See all settings → Filters and Blocked Addresses → Create a new filter
+2. In **Has the words**:
+   ```
+   invoice OR receipt OR bill OR statement OR "due date" OR "payment due" OR renewal OR "amount due" OR fee
+   ```
+3. Create filter → check **Forward it to** → enter the forwarding address → Save
+4. Repeat for second parent's Gmail if they manage separate inboxes
+
+Test: send a dummy email with "invoice" in the subject to the client's Gmail. Confirm it appears in the forwarding inbox within a minute.
+
+---
+
+## [ON CALL] 10. Set up Google Calendar sub-calendars (5 min)
+
+In the client's Google Calendar:
+1. Left sidebar → + next to Other calendars → Create new calendar
+2. Create four: **Family**, **Kids**, **Household**, **Medical**
+3. Share each calendar:
+   - Family → all household members
+   - Kids → parents, helper, involved grandparents
+   - Household → parents, helper
+   - Medical → parents only
+
+To share: click the three dots next to each calendar → Settings and sharing → Share with specific people → add Gmail address.
+
+For helper and grandparents without Gmail: either create a Google account for them or share via the public calendar link (view-only).
+
+---
+
+## [CLIENT MAC] 11. Install Claude Desktop (5 min)
+
+On the client's Mac:
+1. Go to claude.ai/download
+2. Download the Mac version and install
+3. Open Claude Desktop
+4. Sign in — use the shared household Anthropic account (create one at anthropic.com if needed, using the forwarding email address or a dedicated household email)
+
+---
+
+## [CLIENT MAC] 12. Set up the Claude project (5 min)
+
+In Claude Desktop:
+1. Click **Projects** in the left sidebar → **New Project**
+2. Name it: `Within Reach — [Household Name]`
+3. Set the project folder to the Google Drive folder:
+   - Browse to: `Google Drive → My Drive → Within Reach — [Household Name]`
+4. Claude will read CLAUDE.md and load the plugin automatically
+
+Confirm by typing: `What files have you loaded?`
+Claude should list variables.md, household.md, and the context files.
+
+---
+
+## [CLIENT MAC] 13. Connect MCPs (10 min)
+
+In Claude Desktop → Settings → MCP Servers, connect:
+
+**Notion**
+- Search MCP directory for Notion
+- Connect → authenticate with the client's Notion account
+- Confirm access to their workspace
+
+**Google Calendar**
+- Search MCP directory for Google Calendar
+- Connect → authenticate with the client's Google account
+- Confirm access to the four sub-calendars
+
+**Gmail (forwarding address)**
+- Search MCP directory for Gmail
+- Connect → authenticate with the forwarding inbox account
+- This is the household inbox, not their personal Gmail
+
+---
+
+## [CLIENT MAC] 14. Activate the scheduled task (3 min)
+
+1. In Claude Desktop → **Scheduled** (sidebar) → find `within-reach-email-intake`
+2. Confirm it shows as active and scheduled for 5:30am daily
+3. Click **Run now** — this pre-approves all MCP tool calls so the first automated run doesn't pause for permissions
+4. Confirm the run completes without errors (inbox may be empty — that's fine)
+
+---
+
+## [CLIENT MAC] 15. Test run (15 min)
+
+### Test 1 — WhatsApp intake
+1. On the client's phone, take a screenshot of any invoice or bill (real or dummy)
+2. AirDrop it to the Mac
+3. Share it into the Claude project chat
+4. Verify: Claude classifies it, logs a Notion row, creates a calendar reminder
+5. Check the Notion Household Tracker — confirm the row is correct
+
+### Test 2 — Email intake
+1. Forward any invoice to the forwarding address
+2. In Claude, type: `check my email`
+3. Verify: email is parsed, vendor is matched, Notion row created, calendar reminder set
+4. If vendor is unrecognised: add it to the Vendor Table and re-run
+
+### Test 3 — Member expiry
+1. In the Household Members table, temporarily set one ID Expiry to a date within 60 days
+2. In Claude, type: `run the member expiry check`
+3. Verify: a renewal reminder row appears in Household Tracker and a calendar event is created
+4. Reset the test expiry date
+
+**Do not sign off until all three tests pass cleanly.**
+
+---
+
+## [HANDOVER] 16. Brief the client (5 min)
+
+Hand them `setup/client-brief.md` (printed or shared as a PDF).
+
+Walk through:
+1. The two actions they need to do — WA screenshot share, email forward
+2. Where to find their Notion tracker
+3. How to confirm a payment ("Paid the SingTel bill on my DBS card")
+4. What to do if something looks wrong ("Correct the [vendor] amount to [X]")
+5. Your contact details for anything the assistant can't resolve
+
+---
+
+## Post-onboarding checklist
+
+- [ ] variables.md fully completed and saved
+- [ ] household.md fully completed including all activities
+- [ ] All three Notion databases populated
+- [ ] Gmail filter active and tested
+- [ ] Four Google Calendar sub-calendars created and shared
+- [ ] Claude project pointing to Google Drive folder
+- [ ] Three MCPs connected and authenticated
+- [ ] Scheduled task active and pre-approved
+- [ ] All three test runs passed
+- [ ] Client brief handed over
+- [ ] Your contact details given to client
