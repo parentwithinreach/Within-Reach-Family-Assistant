@@ -37,7 +37,34 @@ You should see: `CLAUDE.md`, `context/`, `skills/`, `variables.template.md`, `ho
 
 ---
 
-## [PRE-CALL] 3. Create variables.md (5 min)
+## [PRE-CALL] 3. Create credentials file (10 min)
+
+```bash
+cp .env.template .env
+```
+
+Fill in `.env` with the client's credentials. This file is gitignored and stays local.
+
+**Notion API key:**
+1. Go to notion.so/my-integrations → New integration
+2. Name it `Within Reach — [Household Name]`
+3. Copy the Internal Integration Secret → paste into `NOTION_API_KEY`
+4. In Notion, share each of the three databases with this integration (open database → ... → Add connections)
+
+**Google credentials (covers Calendar and Gmail):**
+1. Go to console.cloud.google.com → create a project or use an existing one
+2. Enable APIs: Google Calendar API, Gmail API
+3. APIs & Services → Credentials → Create OAuth 2.0 Client ID (Desktop app)
+4. Copy Client ID and Client Secret → paste into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+5. Run the OAuth flow to generate a refresh token for the client's Google account
+   - Scopes needed: `calendar.events`, `gmail.readonly`, `gmail.modify`
+6. Paste the refresh token into `GOOGLE_REFRESH_TOKEN`
+
+The `.env` file is read automatically by `.claude/settings.json` at session start.
+
+---
+
+## [PRE-CALL] 4. Create variables.md (5 min)
 
 ```bash
 cp variables.template.md variables.md
