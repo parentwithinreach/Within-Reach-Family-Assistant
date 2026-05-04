@@ -195,13 +195,21 @@ For helper and grandparents without Gmail: either create a Google account for th
 
 ---
 
-## [CLIENT MAC] 11. Install Claude Desktop (5 min)
+## [CLIENT MAC] 11. Install Claude Desktop and set up Dispatch (10 min)
 
-On the client's Mac:
+**On the client's Mac:**
 1. Go to claude.ai/download
 2. Download the Mac version and install
 3. Open Claude Desktop
 4. Sign in — use the shared household Anthropic account (create one at anthropic.com if needed, using the forwarding email address or a dedicated household email)
+
+**On both parents' phones:**
+1. Download the Claude app (iOS or Android)
+2. Sign into the same shared household account
+3. Open the household project — this is Dispatch
+4. Confirm both parents can see the same project and conversation thread
+
+Dispatch is the shared intake channel. Both parents drop WA screenshots and forwarded messages into this thread throughout the day. Claude processes each item as it arrives.
 
 ---
 

@@ -100,8 +100,8 @@ Please have login access to these on your Mac during the call:
 
 Once everything is live, your assistant runs mostly on its own. There are only two things you actively do:
 
-**1. Share WhatsApp messages with Claude**
-When a school, vendor, or activity centre sends you something on WhatsApp — a bill, a schedule change, a fee notice — screenshot it and share it directly into Claude from your phone. Open the Claude app, go to your household project, and share the image. Claude handles the rest.
+**1. Dispatch — your household intake thread**
+Both parents have access to Dispatch via the Claude app on your phones, signed into the same household account. When anything arrives on WhatsApp — a bill, a schedule change, a fee notice — either of you screenshots it and drops it into Dispatch. Multiple items a day is normal. Claude triages everything as it comes in, logs it to Notion, and sets reminders. You don't need to say anything — just share.
 
 **2. Forward emails to your household inbox**
 Bills and invoices that come to your personal email can be forwarded to your household assistant address. Your email will be set up to do most of this automatically — you'll only need to forward manually for anything the filter misses.

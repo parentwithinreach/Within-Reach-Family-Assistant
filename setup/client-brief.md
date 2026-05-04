@@ -19,11 +19,13 @@ It also monitors your household members' document expiry dates (IC, work permit)
 
 **Two actions. That's it.**
 
-### 1. WhatsApp — share directly from your phone
+### 1. Dispatch — share directly from your phone
 
-When a school, tutor, activity centre, or anyone sends you something on WhatsApp — a bill, a schedule change, a fee notice — screenshot it and share it into Claude from your phone.
+Dispatch is your household intake thread. Both parents have access to it via the Claude app on your phones, signed into the same household account.
 
-Open the Claude app → your household project → share the image. You don't need to say anything. Claude classifies it, logs it, and sets a reminder.
+When a school, tutor, activity centre, or anyone sends you something on WhatsApp — a bill, a schedule change, a fee notice — screenshot it and drop it into Dispatch. Either parent can do this. Multiple items in a day is fine.
+
+Open the Claude app → your household project → share the image. You don't need to say anything. Claude triages it, classifies it, logs it, and sets a reminder.
 
 ### 2. Email — forward to your household address
 
