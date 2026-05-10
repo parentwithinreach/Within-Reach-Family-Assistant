@@ -206,7 +206,7 @@ When unsure, pick the safer wider scope (both parents) and add to `Notes`: "Memb
 | Source File | Google Drive URL from step 1 (paste URL into Files property) |
 | Notes | Any context that doesn't fit elsewhere |
 
-**Duplicate guard**: before writing, query Tracker for existing row where `Vendor` and `Due Date` both match. If found:
+**Duplicate guard**: before writing, query Tracker for existing row where `Due Date` matches AND (`Vendor` relation matches OR the extracted sender name matches any Alias in Vendor DB, case-insensitive and fuzzy). This cross-channel check catches invoices already logged via WhatsApp screenshot where the vendor name extraction may differ slightly from the email sender. If found:
 - If new email has reminder signals ("reminder", "follow-up", "second notice", "overdue"): change Type to `Reminder`, write a new row anyway, note in `Notes` "Reminder for [original Tracker row URL]".
 - If no reminder signals: skip writing — log to operator log only.
 
@@ -341,6 +341,8 @@ Compose the **Family Briefing** for today's date (Singapore time):
 [n] items flagged for review: see Needs You above
 
 Next briefing: tomorrow 5am.
+
+To answer a Needs You question: open Dispatch → paste the item → reply.
 ```
 
 **Sticky rule for Needs You:** include every row with `Status = Needs Family Input` regardless of when it was created. The section persists across days until the family resolves it (changes the row's status). This means yesterday's unresolved questions still appear today.

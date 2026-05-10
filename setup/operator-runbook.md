@@ -281,9 +281,25 @@ Claude should list variables.md, household.md, and the context files.
 
 ---
 
+## [PRE-CALL] 13. Verify MCP packages (5 min)
+
+**Do not proceed to MCP connection until this step passes.**
+
+Open `setup/mcp-packages.md` and confirm the status of each package:
+
+- **Notion** (`@notionhq/notion-mcp-server`) — verified. Safe to connect.
+- **Google Calendar** — check current status. If still marked `UNVERIFIED`, resolve before the call. Do not connect an unverified package to a client account.
+- **Gmail** — check current status. Same rule applies.
+
+To verify an unverified package, run the npx dry-run test described in mcp-packages.md. Only mark a package verified after confirming it connects without error.
+
+If either Google package is unverified on the day of the call: connect Notion only, complete the WhatsApp intake test, and schedule a follow-up to connect the Google MCPs once verified.
+
+---
+
 ## [CLIENT MAC] 13. Connect MCPs (10 min)
 
-In Claude Desktop → Settings → MCP Servers, connect:
+In Claude Desktop → Settings → MCP Servers, connect each verified package:
 
 **Notion**
 - Search MCP directory for Notion
@@ -302,12 +318,19 @@ In Claude Desktop → Settings → MCP Servers, connect:
 
 ---
 
-## [CLIENT MAC] 14. Activate the scheduled task (3 min)
+## [CLIENT MAC] 14. Install Morning Scan (5 min)
 
-1. In Claude Desktop → **Scheduled** (sidebar) → find `within-reach-email-intake`
-2. Confirm it shows as active and scheduled for 5:30am daily
-3. Click **Run now** — this pre-approves all MCP tool calls so the first automated run doesn't pause for permissions
-4. Confirm the run completes without errors (inbox may be empty — that's fine)
+Morning Scan is the scheduled agent that runs at 5am daily. It is generated per-client from a template — do not copy the demo instance.
+
+1. Open `skills/morning-scan/morning-scan.template.md` in this repo
+2. Fill every `[BRACKETED]` field using the client's completed variables.md and household.md
+3. Remove all comment lines (lines starting with `#`)
+4. In Claude Desktop → **Scheduled** → **New scheduled task**
+5. Paste the filled contents as the task prompt
+6. Set schedule: daily at 5:00am (client's local time)
+7. Name the task: `Morning Scan — [DASHBOARD_NAME]`
+8. Click **Run now** once to pre-approve all MCP tool calls — the first automated run will not pause for permissions
+9. Confirm the run completes without errors (empty inbox is fine)
 
 ---
 
@@ -334,13 +357,22 @@ the MCP connections are not carrying across to the mobile session. In this case:
 3. Verify: email is parsed, vendor is matched, Notion row created, calendar reminder set
 4. If vendor is unrecognised: add it to the Vendor Table and re-run
 
-### Test 3 — Member expiry
+### Test 3 — Morning Scan digest delivery
+1. In Claude, type: `run morning scan`
+2. Verify: Morning Scan runs to completion (Steps 1–12 in the skill)
+3. Check all three digest surfaces:
+   - **Email** — both PARENT1_EMAIL and PARENT2_EMAIL receive the Family Briefing email. If not received within 2 minutes, check spam. If still missing, confirm the forwarding address in variables.md is set as the sender and that both parent emails are correct.
+   - **Google Calendar** — a "📋" event appears on the Family calendar at 7am today
+   - **Notion Dashboard** — the intro callout on the Dashboard page shows today's briefing
+4. If any surface is missing: note which one and resolve before sign-off (see error handling in the Morning Scan skill)
+
+### Test 4 — Member expiry
 1. In the Household Members table, temporarily set one ID Expiry to a date within 60 days
 2. In Claude, type: `run the member expiry check`
 3. Verify: a renewal reminder row appears in Household Tracker and a calendar event is created
 4. Reset the test expiry date
 
-**Do not sign off until all three tests pass cleanly.**
+**Do not sign off until all four tests pass cleanly.**
 
 ---
 

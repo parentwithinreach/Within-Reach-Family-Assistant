@@ -83,7 +83,11 @@ Pull out remaining fields not already filled by vendor lookup. Leave blank if no
 
 ## Step 5 — Duplicate check
 
-Check NOTION_DATABASE for an existing row where Source and Due Date both match.
+Check NOTION_DATABASE for an existing row where **both** of the following match:
+- Due Date matches (exact)
+- Source matches the canonical Vendor Name **or** any Alias in the Vendor DB (case-insensitive, fuzzy — allow minor OCR variation and abbreviation)
+
+This cross-channel check catches cases where the same invoice arrived via WhatsApp screenshot and email — the extracted vendor name may differ slightly between channels but both resolve to the same Vendor DB entry.
 
 **No match:** proceed to Step 6.
 
@@ -133,6 +137,31 @@ One line per item:
 
 Flag any deviations or unclear fields on a separate line:
 `⚠ [Issue]`
+
+---
+
+## Payment Confirmation
+
+**Triggered by:** client saying "paid [Source]", "I paid the [bill]", or sharing a payment receipt screenshot.
+
+**Steps:**
+
+1. Identify the matching Notion row by Source (and amount or due date if ambiguous).
+
+2. Ask: `How did you pay — cash, bank transfer, or card? If card, which one?`
+   If a receipt screenshot was shared, extract payment method from it if visible.
+
+3. Update the Notion row:
+   - Status → Paid
+   - Payment Method → [method: Credit Card / Debit Card / Cash / Bank Transfer / PayNow / Other]
+   - Card Used → [card name, e.g. "DBS Altitude Visa"] — leave blank if not card payment
+
+4. If POINTS_TRACKING_OPT_IN=true and payment method is Credit Card:
+   Flag for points tracker: `[Card Used] | [Source] | [Amount] | [Date paid]`
+
+5. Confirm: `Updated: [Source] — marked Paid via [Payment Method][, [Card Used] if applicable].`
+
+**Sender attribution for receipts:** the sender of the screenshot is assumed to be the person who paid. If they are forwarding on behalf of someone else, they must say so explicitly: "David paid this." If no such statement is present, attribute payment to the sender.
 
 ---
 
