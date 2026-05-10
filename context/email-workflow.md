@@ -112,7 +112,11 @@ Pull out remaining fields not already filled by vendor lookup. Leave blank if no
 
 ## Step 4 — Duplicate check
 
-Check NOTION_DATABASE for an existing row where Source and Due Date both match.
+Check NOTION_DATABASE for an existing row where **both** of the following match:
+- Due Date matches (exact)
+- Source matches the canonical Vendor Name **or** any Alias in the Vendor DB (case-insensitive, fuzzy — allow minor variation in how the sender name is formatted versus the canonical name)
+
+This cross-channel check catches cases where the same invoice was already logged via a WhatsApp screenshot — the vendor name extracted from the image may differ slightly from the email sender but both resolve to the same Vendor DB entry.
 
 **If no match:** proceed to Step 5.
 

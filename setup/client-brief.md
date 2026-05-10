@@ -65,6 +65,27 @@ Claude will fix only what you specify.
 
 ---
 
+## When Claude needs your input
+
+Sometimes Claude can't classify something confidently — a new vendor, an ambiguous amount, a document it doesn't recognise. When this happens it flags the item and adds it to the **Needs You** section of your morning briefing rather than guessing.
+
+To resolve a flagged item: open Dispatch → paste the question from the briefing → answer it. Claude will update the Notion row and remove it from future briefings.
+
+Examples of what you might see and how to reply:
+
+> "New vendor: Sky Trampoline Park — not in vendor table. Add?"
+> Reply: "Yes, add them — it's Emma's activity"
+
+> "Amount unclear on SP Group invoice — extracted $142.50, body says $124.50. Which is correct?"
+> Reply: "It's $124.50"
+
+> "Member not set for AIA premium — is this for David or Sarah?"
+> Reply: "David"
+
+If an item stays in Needs You for more than a few days, contact your operator — it may need a vendor table update or a system fix.
+
+---
+
 ## Adding a new vendor
 
 If a bill arrives from someone new, Claude will flag it rather than guess:
