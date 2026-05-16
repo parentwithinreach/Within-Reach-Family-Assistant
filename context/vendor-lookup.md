@@ -10,13 +10,13 @@ Match the extracted sender name against the vendor table to:
 - Confirm the vendor is recognised and active
 - Auto-fill known fields (UEN, payment link, typical amount, preferred card)
 - Flag amount deviations before logging
-- Halt on unrecognised vendors rather than proceeding with unverified data
+- Log unrecognised vendors with Status=Needs Family Input rather than blocking on unverified data
 
 ---
 
 ## Step V1 — Query vendor table
 
-Open VENDOR_DATABASE in Notion.
+Open the Vendor DB (VENDOR_DATABASE_ID) in Notion.
 Search for a row where:
 - Vendor Name matches the extracted sender, OR
 - Aliases field contains the extracted sender name (case-insensitive)
@@ -33,13 +33,14 @@ Search for a row where:
 - Proceed to amount check (Step V3)
 
 **Partial match found** (extracted name resembles a vendor but is not exact):
-- Surface to client before proceeding:
-  `"[Extracted name]" — did you mean [Vendor Name]? Reply "yes" to confirm or "no" to add as new vendor.`
-- Wait for confirmation. Do not log until resolved.
+- Do not halt. Log the item with Status = Needs Family Input.
+- Set Question for Family: `"[Extracted name]" — did you mean [Vendor Name]? Reply "yes" to confirm or "no" to add as new vendor.`
+- Continue processing all other items in the session.
 
 **No match found:**
-- Halt. Do not log.
-- Flag: `⚠ Unrecognised vendor: "[extracted name]" — not in vendor table. Add vendor details to VENDOR_DATABASE and resubmit, or reply with the correct vendor name.`
+- Do not halt. Log the item with Status = Needs Family Input.
+- Set Question for Family: `⚠ Unrecognised vendor: "[extracted name]" — not in vendor table. Confirm vendor name or reply "add" to create a new vendor entry.`
+- Continue processing all other items in the session.
 - If client confirms it is a new vendor, run Step V4.
 
 ---
@@ -70,7 +71,7 @@ Ask the client to provide:
 - Typical Amount (if recurring)
 - Recurrence (Monthly / Quarterly / Annual / Per Term / One-off)
 
-Create a new row in VENDOR_DATABASE with Status: Active.
+Create a new row in the Vendor DB (VENDOR_DATABASE_ID) with Status: Active.
 Then re-run the lookup (Step V1) to confirm the row was created, and proceed with intake.
 
 Partial entries are acceptable — client can complete the record later. Minimum required to proceed: canonical name and category.

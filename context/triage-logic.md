@@ -73,14 +73,14 @@ For any item classified as Family Ops, read household.md after routing to determ
 1. Match the activity or event to the Activities Reference table in household.md.
 2. Identify which children are affected.
 3. Identify who covers that activity (pickup column in Activities Reference).
-4. Update the relevant sub-calendar (CALENDAR_KIDS for school and activities, CALENDAR_FAMILY for whole-family events).
+4. Update the relevant sub-calendar (CALENDAR_KIDS_ID for school and activities, CALENDAR_FAMILY_ID for whole-family events).
 5. Notify affected members based on their Notify settings in household.md:
    - Members with "Schedule changes" or "Daily schedule" in their Notify list receive the update
    - Members with assigned pickup days that fall on the affected date receive an additional pickup alert
 
 If the activity is not found in the Activities Reference table:
 Flag: `⚠ Activity "[name]" not in Activities Reference — update household.md to enable automatic pickup routing.`
-Still log the schedule change to CALENDAR_KIDS and NOTION_DATABASE.
+Still log the schedule change to CALENDAR_KIDS_ID and Household Tracker (HOUSEHOLD_TRACKER_ID).
 
 ---
 

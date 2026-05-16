@@ -6,7 +6,7 @@ Your assistant runs in the background. Most of the time you don't need to do any
 
 ## What it does automatically
 
-Every morning at 5:30am, your assistant scans your household email inbox and:
+Every morning at 5am, your assistant scans your household email inbox and:
 - Logs any invoices, bills, or renewal notices to your Notion tracker
 - Sets calendar reminders ahead of due dates
 - Flags anything that looks unusual (wrong amount, unrecognised vendor)
@@ -31,7 +31,7 @@ Open the Claude app → your household project → share the image. You don't ne
 
 Your household email address is: **[EMAIL_FORWARDING_ADDRESS]**
 
-When an invoice or bill arrives in your personal inbox, forward it to that address. Claude picks it up at 5:30am and handles the rest.
+When an invoice or bill arrives in your personal inbox, forward it to that address. Claude picks it up at 5am and handles the rest.
 
 Most regular bills will be set up to forward automatically — you may not need to do this manually at all.
 
@@ -69,7 +69,9 @@ Claude will fix only what you specify.
 
 Sometimes Claude can't classify something confidently — a new vendor, an ambiguous amount, a document it doesn't recognise. When this happens it flags the item and adds it to the **Needs You** section of your morning briefing rather than guessing.
 
-To resolve a flagged item: open Dispatch → paste the question from the briefing → answer it. Claude will update the Notion row and remove it from future briefings.
+To resolve a flagged item, either:
+- **Reply directly in Notion** — open the flagged row and reply to the comment. Claude picks it up at the next 5am scan.
+- **Use Dispatch** — open Dispatch → paste the question from the briefing → answer it. Claude acts on it immediately.
 
 Examples of what you might see and how to reply:
 

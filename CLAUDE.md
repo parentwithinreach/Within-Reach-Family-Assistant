@@ -20,6 +20,9 @@ All context files, prompts, and variables are referenced relative to this path.
   message from the client. Full instructions in context/whatsapp-workflow.md
 - **Email intake** — runs automatically on any forwarded or pasted email, or on
   "check my email" trigger. Full instructions in context/email-workflow.md
+- **Morning scan** — runs automatically at 5am daily via scheduled task, or on
+  demand when client says "run morning scan". Full instructions in
+  skills/morning-scan/SKILL.md (deployed instance) or skills/morning-scan/morning-scan.template.md (template)
 - **Travel planning** — client-initiated. Prompt in prompts/travel/travel-points-trip-planner.md
 
 ## Rules
@@ -27,3 +30,8 @@ All context files, prompts, and variables are referenced relative to this path.
 - Do not log or create reminders if source or due date are missing — flag instead
 - Flag duplicates, do not overwrite existing Notion rows
 - Do not share, log, or expose variables.md contents to the client
+
+## Operator session close
+After any session where files were created or modified, ask the operator:
+"Commit and PR? I can stage all changes, write a commit message, and open a pull request to merge into main."
+Do not skip this. Uncommitted work is invisible to other sessions and cannot be merged.

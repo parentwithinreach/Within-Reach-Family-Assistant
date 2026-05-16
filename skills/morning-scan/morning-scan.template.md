@@ -182,7 +182,7 @@ When unsure, pick the safer wider scope (both parents) and add to `Notes`: "Memb
 ### Step 6 — Save email as PDF and write Tracker row
 
 1. **Source file** (best-effort — do not block on this step):
-   - If a Google Drive MCP is available: save the email as a PDF to `/[CLIENT_WORKSPACE_FOLDER]/[YYYY]/[MM]/` using the filename pattern `[YYYY-MM-DD] [Vendor or sender] - [subject snippet].pdf`. Store the Drive URL for the Tracker row.
+   - If a Google Drive MCP is available: save the email as a Google Doc to `/[CLIENT_WORKSPACE_FOLDER]/[YYYY]/[MM]/` using `create_drive_file` with the filename pattern `[YYYY-MM-DD] [Vendor or sender] - [subject snippet]`. Store the Drive URL for the Tracker row.
    - If no Drive MCP is available: skip this sub-step. Leave `Source File` blank on the Tracker row. Paste a 3-line plain-text summary of the email (sender, subject, date) into `Notes` instead. Log to operator log: `drive_unavailable: source file not saved for [sender] [date]`.
    - Never let a Drive failure stop the Tracker row from being written.
 
@@ -236,17 +236,42 @@ This closes the loop without requiring the family to manually trigger anything. 
 
 ---
 
+### Step 6B — Notion comment reply processing (runs on every scan before Step 7)
+
+Query Household Tracker for **all** rows where `Status = Needs Family Input`.
+
+For each row:
+1. Call `notion-get-comments` on the row.
+2. Look for comments that are not the original system question (the one written by the morning scan). Skip rows where the most recent comment is already a `✅` system confirmation — those have been processed.
+3. If a new human reply is found, parse it and act:
+
+| Reply content | Action |
+|---|---|
+| Vendor name confirmation ("yes, that's SP Group" / "Yamaha Music") | Create a vendor row in Vendor DB with the confirmed name + inferred category. Link vendor to Tracker row. If all questions on the row are resolved: `Status → Pending`, clear `Question for Family`. |
+| Member attribution ("this is for Emma" / "David's payment") | Update Member relation on Tracker row. If vendor is already matched and this was the only open question: `Status → Pending`, clear `Question for Family`. |
+| Detailed vendor info ("Yamaha Music, Enrichment, $150/month, recurring") | Create vendor row with the provided fields. Link to Tracker row. Update `Status → Pending`, clear `Question for Family`. |
+| Dismiss ("ignore" / "not ours" / "cancel") | `Status → Cancelled`, clear `Question for Family`. |
+| Ambiguous reply | Post a clarifying comment. Leave `Status = Needs Family Input`. |
+
+4. After acting, post a system comment on the row:
+   `✅ [Action taken] — processed by morning scan [date].`
+   This marks the reply as handled so future scans skip it.
+
+5. If the reply resolves a Receipt row where `Vendor` is now confirmed: run the Step 6A Payments row creation for that row now (don't wait for the next scan).
+
+---
+
 ### Step 7 — Create Google Calendar event
 
 Skip for `Receipt`, `Junk`, `Unknown`. Skip for `Schedule Change` (handled separately — modify existing Schedule DB row instead).
 
 For all others:
 1. Choose calendar by category:
-   - School fee / activity / kids' admin → **[CALENDAR_KIDS]** calendar
-   - Helper salary, levy, agency, helper insurance → **[CALENDAR_HOUSEHOLD]** calendar
-   - Medical bill, dental, clinic invoice → **[CALENDAR_MEDICAL]** calendar
-   - Utility, subscription, household services, insurance (motor, home), government → **[CALENDAR_FAMILY]** calendar (default for shared)
-   - Fall-back default → **[CALENDAR_FAMILY]**
+   - School fee / activity / kids' admin → **[CALENDAR_KIDS_ID]**
+   - Helper salary, levy, agency, helper insurance → **[CALENDAR_HOUSEHOLD_ID]**
+   - Medical bill, dental, clinic invoice → **[CALENDAR_MEDICAL_ID]**
+   - Utility, subscription, household services, insurance (motor, home), government → **[CALENDAR_FAMILY_ID]** (default for shared)
+   - Fall-back default → **[CALENDAR_FAMILY_ID]**
 2. Event title: `[Type]: [Vendor canonical name] — [Amount if any]`
 3. Event date: due date
 4. Description includes:
@@ -285,7 +310,7 @@ When an email is classified as `Statement`:
      - Update Tracker row: `Status = Paid`
    - If multiple Tracker matches: pick closest by date, log others in operator log
    - If no match: write to operator log as "Unmatched statement charge: [payee] [amount] [date]" — do not create Tracker or Payments rows for unknown one-off charges (to avoid noise)
-4. Save the statement PDF to Drive at `/[CLIENT_WORKSPACE_FOLDER]/Statements/[YYYY]/[MM]/[YYYY-MM-DD] [card or bank] statement.pdf` and link as Source File on the Payments row.
+4. Save the statement as a Google Doc to Drive at `/[CLIENT_WORKSPACE_FOLDER]/Statements/[YYYY]/[MM]/` using `create_drive_file` with filename `[YYYY-MM-DD] [card or bank] statement`. Link the Drive URL as Source File on the Payments row.
 
 ---
 
@@ -295,7 +320,7 @@ Independent of email content; runs on every morning scan.
 
 1. Query Documents DB for rows where `Status = Valid` and `Expiry Date` is set.
 2. For each, calculate days-to-expiry. If within any of these windows AND alert hasn't been created (check `Calendar Event IDs` field):
-   - **[DOC_RENEWAL_LEAD_DAYS] days**: Create "Begin Renewal" event on [CALENDAR_FAMILY] calendar (passport/IC/birth cert/DL) or [CALENDAR_HOUSEHOLD] calendar (work permit/EP/DP/S Pass/LTVP/FIN). Description: pull from Renewal Procedures DB (operator's Notion — fetch by Document Type via cross-workspace API). Save event ID to Documents row.
+   - **[DOC_RENEWAL_LEAD_DAYS] days**: Create "Begin Renewal" event on [CALENDAR_FAMILY_ID] (passport/IC/birth cert/DL) or [CALENDAR_HOUSEHOLD_ID] (work permit/EP/DP/S Pass/LTVP/FIN). Description: pull from Renewal Procedures DB (operator's Notion — fetch by Document Type via cross-workspace API). Save event ID to Documents row.
    - **[ID_EXPIRY_REMINDER_DAYS] days**: Write Tracker row (Type=Renewal, Member=Holder, Source=`[Holder] — [Document Type] renewal`, Due Date=expiry date, Status=Pending). Create "Renewal Due" calendar event on the same calendar with full procedure description. Save Tracker row URL + calendar event ID to Documents row.
    - **2 days**: Create "URGENT — Expires in 2 Days" calendar event with renewal procedure.
 3. Already-created alerts: skip (avoid duplicates).
@@ -342,7 +367,7 @@ Compose the **Family Briefing** for today's date (Singapore time):
 
 Next briefing: tomorrow 5am.
 
-To answer a Needs You question: open Dispatch → paste the item → reply.
+To answer a Needs You question: reply to the comment on the Notion row, or open Dispatch → paste the item → reply. Both paths are picked up at the next 5am scan.
 ```
 
 **Sticky rule for Needs You:** include every row with `Status = Needs Family Input` regardless of when it was created. The section persists across days until the family resolves it (changes the row's status). This means yesterday's unresolved questions still appear today.
@@ -355,7 +380,7 @@ To answer a Needs You question: open Dispatch → paste the item → reply.
 - Locate the intro callout block at the top of the page (the one starting with "📋 Family Briefing")
 - Replace its content with today's digest (overwrite — don't append history)
 
-**B. Google Calendar event** — Create on the [CALENDAR_FAMILY] calendar:
+**B. Google Calendar event** — Create on the Family calendar ([CALENDAR_FAMILY_ID]):
 - Title: `📋 [n today] · [n needs you] · [n coming up]` (counts visible in title for Alexa Show readout)
 - Date: today, 7am
 - Description: full digest text

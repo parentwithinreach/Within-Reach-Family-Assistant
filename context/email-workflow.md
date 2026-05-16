@@ -1,6 +1,8 @@
 # Email Intake Workflow — Context & Instructions
 
-Runs automatically at 5:30am daily via scheduled task. Can also be triggered manually by the client forwarding or pasting an email, or saying "check my email."
+> **Note:** This file covers email intake logic for triggered (manual) mode — when the client forwards an email, pastes content, or says "check my email." The full automated pipeline (scheduled 5am scan, statement reconciliation, document expiry pass, and digest) lives in `skills/morning-scan/`. Both modes use the same classify → vendor → extract → log → calendar flow below.
+
+Runs automatically at 5am daily via scheduled task. Can also be triggered manually by the client forwarding or pasting an email, or saying "check my email."
 
 ---
 
@@ -10,12 +12,12 @@ Read from variables.md before executing.
 
 | Variable | Description |
 |---|---|
-| NOTION_DATABASE | Name of the bill/deadline tracker database in Notion |
-| VENDOR_DATABASE | Name of the vendor table in Notion |
-| CALENDAR_KIDS | Sub-calendar for children's activities and school |
-| CALENDAR_FAMILY | Sub-calendar for family events |
-| CALENDAR_HOUSEHOLD | Sub-calendar for household tasks |
-| CALENDAR_MEDICAL | Sub-calendar for medical appointments |
+| HOUSEHOLD_TRACKER_ID | Notion database ID — bill/deadline tracker |
+| VENDOR_DATABASE_ID | Notion database ID — vendor table |
+| CALENDAR_KIDS_ID | Google Calendar ID for children's activities and school |
+| CALENDAR_FAMILY_ID | Google Calendar ID for family events |
+| CALENDAR_HOUSEHOLD_ID | Google Calendar ID for household tasks |
+| CALENDAR_MEDICAL_ID | Google Calendar ID for medical appointments |
 | EMAIL_MODE | `forwarding` (default) or `direct` |
 | EMAIL_FORWARDING_ADDRESS | The dedicated inbox Claude monitors (forwarding mode only) |
 | EMAIL_PROVIDER | Gmail or Outlook |
@@ -30,7 +32,7 @@ Read from variables.md before executing.
 
 | Trigger | Mode |
 |---|---|
-| Scheduled 5:30am run | Automatic scan — run Step 0, output silently to Notion only |
+| Scheduled 5am run | Automatic scan — run Step 0, output silently to Notion only |
 | Client pastes or forwards email content | Triggered — skip to Step 1, confirm in chat |
 | Client says "check my email" | Manual scan — run Step 0, confirm in chat |
 | Client confirms a payment | Payment confirmation — skip to Payment Confirmation section |
@@ -90,8 +92,8 @@ For Payment, Reminder, Renewal, and Receipt types only.
 Read context/vendor-lookup.md and execute the full vendor lookup against the extracted sender name.
 
 - If match found: use canonical name and auto-filled fields. Proceed to Step 3.
-- If partial match: surface to client for confirmation. Do not proceed until resolved.
-- If no match: halt and flag unrecognised vendor. Do not proceed until resolved.
+- If partial match: surface to client for confirmation before proceeding.
+- If no match: log with Status=Needs Family Input and continue to next item. Do not block the session.
 
 Skip for Form / Admin and Schedule Change types.
 
@@ -112,7 +114,7 @@ Pull out remaining fields not already filled by vendor lookup. Leave blank if no
 
 ## Step 4 — Duplicate check
 
-Check NOTION_DATABASE for an existing row where **both** of the following match:
+Check Household Tracker (HOUSEHOLD_TRACKER_ID) for an existing row where **both** of the following match:
 - Due Date matches (exact)
 - Source matches the canonical Vendor Name **or** any Alias in the Vendor DB (case-insensitive, fuzzy — allow minor variation in how the sender name is formatted versus the canonical name)
 
@@ -128,7 +130,7 @@ This cross-channel check catches cases where the same invoice was already logged
 
 ---
 
-## Step 5 — Log to Notion
+## Step 5 — Log to Household Tracker (HOUSEHOLD_TRACKER_ID)
 
 | Field | Value |
 |---|---|
@@ -152,7 +154,7 @@ This cross-channel check catches cases where the same invoice was already logged
 Create reminders for: Payment, Reminder, Renewal, Form / Admin only.
 Do **not** create reminders for Receipt or Schedule Change.
 
-- Open CALENDAR_NAME
+- Choose calendar by category: school/kids → CALENDAR_KIDS_ID, helper/household → CALENDAR_HOUSEHOLD_ID, medical → CALENDAR_MEDICAL_ID, utilities/shared → CALENDAR_FAMILY_ID
 - Create event on due date
 - Title: `[Type]: [Source] — [Amount if applicable]`
 - Description: include Payment Link if found; include UEN / PayNow if found; include a note to check Notion for full details
@@ -171,8 +173,8 @@ For scan mode triggered manually ("check my email"), lead with:
 `Scanned inbox — [n] items found, [n] logged, [n] duplicates skipped.`
 Then one line per item.
 
-**Automated 5:30am scan:**
-No chat output. Notion is the record. Items appear in NOTION_DATABASE when the client checks.
+**Automated 5am scan:**
+No chat output. Notion is the record. Items appear in the Household Tracker when the client checks.
 
 If anything was unclear on any item: `⚠ [What was unclear]`
 

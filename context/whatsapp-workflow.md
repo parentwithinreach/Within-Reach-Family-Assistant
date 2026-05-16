@@ -19,12 +19,12 @@ Read from variables.md before executing.
 
 | Variable | Description |
 |---|---|
-| NOTION_DATABASE | Name of the bill/deadline tracker database in Notion |
-| VENDOR_DATABASE | Name of the vendor table in Notion |
-| CALENDAR_KIDS | Sub-calendar for children's activities and school |
-| CALENDAR_FAMILY | Sub-calendar for family events |
-| CALENDAR_HOUSEHOLD | Sub-calendar for household tasks |
-| CALENDAR_MEDICAL | Sub-calendar for medical appointments |
+| HOUSEHOLD_TRACKER_ID | Notion database ID — bill/deadline tracker |
+| VENDOR_DATABASE_ID | Notion database ID — vendor table |
+| CALENDAR_KIDS_ID | Google Calendar ID for children's activities and school |
+| CALENDAR_FAMILY_ID | Google Calendar ID for family events |
+| CALENDAR_HOUSEHOLD_ID | Google Calendar ID for household tasks |
+| CALENDAR_MEDICAL_ID | Google Calendar ID for medical appointments |
 | FIRST_REMINDER_DAYS | Days before due date for first alert |
 | SECOND_REMINDER_DAYS | Days before due date for second alert |
 
@@ -61,8 +61,8 @@ For Payment, Reminder, and Renewal types only.
 Read context/vendor-lookup.md and execute the full vendor lookup against the extracted sender name.
 
 - If match found: use canonical name and auto-filled fields. Proceed to Step 4.
-- If partial match: surface to client for confirmation. Do not proceed until resolved.
-- If no match: halt and flag unrecognised vendor. Do not proceed until resolved.
+- If partial match: surface to client for confirmation before proceeding.
+- If no match: log with Status=Needs Family Input and continue. Do not block the session.
 
 Skip this step for Form / Admin and Schedule Change types.
 
@@ -83,7 +83,7 @@ Pull out remaining fields not already filled by vendor lookup. Leave blank if no
 
 ## Step 5 — Duplicate check
 
-Check NOTION_DATABASE for an existing row where **both** of the following match:
+Check Household Tracker (HOUSEHOLD_TRACKER_ID) for an existing row where **both** of the following match:
 - Due Date matches (exact)
 - Source matches the canonical Vendor Name **or** any Alias in the Vendor DB (case-insensitive, fuzzy — allow minor OCR variation and abbreviation)
 
@@ -97,7 +97,7 @@ This cross-channel check catches cases where the same invoice arrived via WhatsA
 
 ---
 
-## Step 6 — Log to Notion
+## Step 6 — Log to Household Tracker (HOUSEHOLD_TRACKER_ID)
 
 | Field | Value |
 |---|---|
@@ -118,11 +118,22 @@ This cross-channel check catches cases where the same invoice arrived via WhatsA
 
 ## Step 7 — Create calendar reminder
 
-| Type | Calendar | Reminder |
-|---|---|---|
-| Payment, Renewal, Reminder | CALENDAR_KIDS or CALENDAR_HOUSEHOLD (based on vendor category) | Yes |
-| Form / Admin | CALENDAR_KIDS (school-related) or CALENDAR_FAMILY | Yes |
-| Schedule Change | Relevant sub-calendar | No reminder — update calendar event only |
+Choose calendar by vendor category, then create the event:
+
+| Vendor category / content type | Calendar |
+|---|---|
+| School fee, activity fee, kids' admin, Form/Admin (school) | CALENDAR_KIDS_ID |
+| Helper salary, levy, agency, helper insurance, household services | CALENDAR_HOUSEHOLD_ID |
+| Medical bill, dental, clinic | CALENDAR_MEDICAL_ID |
+| Utility, subscription, insurance (motor/home), government, shared household | CALENDAR_FAMILY_ID |
+| Schedule Change | Relevant calendar — update or create event, no reminder |
+| Form/Admin (non-school) | CALENDAR_FAMILY_ID |
+| Fallback (category unclear) | CALENDAR_FAMILY_ID |
+
+| Type | Reminder |
+|---|---|
+| Payment, Renewal, Reminder, Form/Admin | FIRST_REMINDER_DAYS days before + SECOND_REMINDER_DAYS days before |
+| Schedule Change | No reminder — update calendar event only |
 
 Event title: `[Type]: [Source] — [Amount if applicable]`
 Event description: include Payment Link and UEN / PayNow if set.

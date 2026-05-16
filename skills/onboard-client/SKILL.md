@@ -96,10 +96,17 @@ Done. Four files written:
   [PROJECT_ROOT]/clients/[Dashboard Name] — [Month] [Year]/morning-scan-instructions.md
 
 Next steps:
-  1. Open dispatch-instructions.md → paste contents into the client's Claude app project Instructions
-  2. Connect Notion and Google Calendar in the Claude app using their account
-  3. Open morning-scan-instructions.md → install on the client's machine during the setup call
-     (see setup/operator-runbook.md for installation steps)
+  1. Open dispatch-instructions.md → paste contents into the client's Claude.ai project Instructions
+     Upload variables.md, household.md, and all context/*.md files as project knowledge
+  2. Connect all three MCPs in Claude Desktop/Code settings on the client's machine:
+     - Notion (NOTION_API_KEY from Step 6 of operator-runbook.md)
+     - Google Workspace (workspace-mcp — covers Gmail, Calendar, Drive)
+     - Gmail Attachment Reader (tools/gmail-attachment-reader/server.mjs)
+     See setup/mcp-packages.md for full install instructions
+  3. Copy variables.md and household.md from this clients/ folder to the repo root on the
+     client's machine — these are the per-machine config files Claude reads at session start
+  4. Open morning-scan-instructions.md → install as a scheduled task on the client's machine
+     during the setup call (see setup/operator-runbook.md Step 17)
 
 ⚠ Fields not provided: [list any placeholders left unfilled]
 ```

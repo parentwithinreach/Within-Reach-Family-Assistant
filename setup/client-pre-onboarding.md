@@ -87,7 +87,7 @@ Please have login access to these on your Mac during the call:
 ## What we'll do on the call
 
 1. Set up your household configuration — your family details, schedule, vendor list
-2. Build your Notion tracking workspace — three databases covering bills, vendors, and household members
+2. Build your Notion tracking workspace — nine databases covering bills, vendors, household members, documents, insurance, school calendar, activity schedule, medical records, and payments
 3. Set up your email assistant inbox — invoices and bills will route here automatically
 4. Install and configure Claude on your Mac
 5. Connect everything — Notion, Google Calendar, Gmail
@@ -106,7 +106,7 @@ Both parents have access to Dispatch via the Claude app on your phones, signed i
 **2. Forward emails to your household inbox**
 Bills and invoices that come to your personal email can be forwarded to your household assistant address. Your email will be set up to do most of this automatically — you'll only need to forward manually for anything the filter misses.
 
-That's it. Everything else — the 5:30am scan, the Notion logging, the calendar reminders, the document expiry monitoring — runs without you needing to do anything.
+That's it. Everything else — the 5am scan, the Notion logging, the calendar reminders, the document expiry monitoring — runs without you needing to do anything.
 
 ---
 

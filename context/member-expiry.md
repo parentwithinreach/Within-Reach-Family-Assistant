@@ -1,6 +1,6 @@
 # Member Expiry Check — Shared Utility
 
-Runs as part of the daily 5:30am scan. Queries the Documents database for upcoming document expiries and generates a three-stage reminder sequence: 6 months out, 60 days out, and 2 days out.
+Runs as part of the daily 5am scan. Queries the Documents database for upcoming document expiries and generates a three-stage reminder sequence: 6 months out, 60 days out, and 2 days out.
 
 Calendar event descriptions are populated from the Renewal Procedures database — update that database to change renewal links, steps, or processing times across all future events.
 
@@ -10,11 +10,11 @@ Calendar event descriptions are populated from the Renewal Procedures database �
 
 | Variable | Description |
 |---|---|
-| DOCUMENTS_DATABASE | Notion database — one row per document |
-| RENEWAL_PROCEDURES_DATABASE | Notion database — renewal instructions per document type, operator-maintained |
-| NOTION_DATABASE | Household tracker — renewal reminders logged here |
-| CALENDAR_FAMILY | For passports, IC, birth certificates, driving licences |
-| CALENDAR_HOUSEHOLD | For work permits, employment passes, dependent passes |
+| DOCUMENTS_DATABASE_ID | Notion database ID — one row per document |
+| RENEWAL_PROCEDURES_DATABASE | Notion database name — renewal instructions per document type, operator-maintained |
+| HOUSEHOLD_TRACKER_ID | Household tracker database ID — renewal reminders logged here |
+| CALENDAR_FAMILY_ID | Google Calendar ID for passports, IC, birth certificates, driving licences |
+| CALENDAR_HOUSEHOLD_ID | Google Calendar ID for work permits, employment passes, dependent passes |
 | DOC_RENEWAL_LEAD_DAYS | Days before expiry for first calendar alert (default: 180) |
 | ID_EXPIRY_REMINDER_DAYS | Days before expiry for Notion reminder row + second calendar alert (default: 60) |
 | SECOND_REMINDER_DAYS | Days before expiry for final calendar alert (default: 2) |
@@ -25,15 +25,15 @@ Calendar event descriptions are populated from the Renewal Procedures database �
 
 | Document Type | Calendar |
 |---|---|
-| Passport · IC/NRIC · Birth Certificate · Driving Licence | CALENDAR_FAMILY |
-| Work Permit · Employment Pass · S Pass · Dependent's Pass · Long-Term Visit Pass · FIN | CALENDAR_HOUSEHOLD |
-| Other | CALENDAR_FAMILY |
+| Passport · IC/NRIC · Birth Certificate · Driving Licence | CALENDAR_FAMILY_ID |
+| Work Permit · Employment Pass · S Pass · Dependent's Pass · Long-Term Visit Pass · FIN | CALENDAR_HOUSEHOLD_ID |
+| Other | CALENDAR_FAMILY_ID |
 
 ---
 
 ## Step E1 — Query Documents database
 
-Open DOCUMENTS_DATABASE in Notion.
+Open the Documents DB (DOCUMENTS_DATABASE_ID) in Notion.
 Retrieve all rows where:
 - Expiry Date is set, AND
 - Status = Valid
@@ -70,9 +70,9 @@ Store this procedure block — it will be inserted into calendar event descripti
 
 For each document, check what has already been created to avoid duplicates.
 
-**Notion row:** check NOTION_DATABASE for an existing row where Source matches `[Holder Name] — [Document Type] — [Country]` and Due Date matches the expiry date. If found, skip Notion logging.
+**Notion row:** check Household Tracker (HOUSEHOLD_TRACKER_ID) for an existing row where Source matches `[Holder Name] — [Document Type] — [Country]` and Due Date matches the expiry date. If found, skip Notion logging.
 
-**Calendar events:** check CALENDAR_FAMILY or CALENDAR_HOUSEHOLD for existing events titled with the document identifier. If a given stage's event already exists, skip that stage only — do not skip the others.
+**Calendar events:** check Family (CALENDAR_FAMILY_ID) or Household (CALENDAR_HOUSEHOLD_ID) calendar for existing events titled with the document identifier. If a given stage's event already exists, skip that stage only — do not skip the others.
 
 ---
 
@@ -114,7 +114,7 @@ This event has no additional reminder — it IS the reminder.
 
 For documents expiring within ID_EXPIRY_REMINDER_DAYS (60 days):
 
-**Log to NOTION_DATABASE** (if not already logged):
+**Log to Household Tracker (HOUSEHOLD_TRACKER_ID)** (if not already logged):
 
 | Field | Value |
 |---|---|
@@ -186,7 +186,7 @@ Create a calendar event on the date that is SECOND_REMINDER_DAYS before expiry:
 
 ## Step E7 — Confirm
 
-Automated 5:30am scan runs silently. All alerts appear in Notion and calendar.
+Automated 5am scan runs silently. All alerts appear in Notion and calendar.
 
 If run manually, output one line per document processed:
 `[Holder Name] — [Document Type] ([Country]) | Expires [date] | Alerts: [list of dates created]`
