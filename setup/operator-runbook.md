@@ -88,10 +88,12 @@ Fill in what you can before the call:
 
 ---
 
-## [PRE-CALL] 5. Build the five Notion databases (20 min)
+## [PRE-CALL] 5. Build the ten Notion databases (35 min)
 
 Log into the client's Notion workspace (they should give you access before the call).
-Create five databases. Use exactly these names in variables.md.
+Create ten databases. Use exactly these names in variables.md.
+
+Build them in this order — later databases link back to earlier ones via Relation fields.
 
 ### Household Tracker
 Columns: Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin, Schedule Change) · Source (Title) · Amount (Text) · Due Date (Date) · Recurrence (Select: One-off, Monthly, Per term, Annual) · Action Required (Text) · Payment Link (URL) · UEN/PayNow (Text) · Payment Method (Select: Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other) · Card Used (Text) · Status (Select: Pending, Paid, Done, Cancelled) · Notes (Text)
@@ -119,12 +121,39 @@ Columns: Document Type (Title — must match exactly: e.g. "Work Permit — Sing
 
 Add more rows as you onboard clients with different document types.
 
-Add database names to variables.md:
+### Insurance Policies
+One row per policy. Linked to Household Members and Vendor DB.
+Columns: Policy Name (Title) · Coverage Type (Select: Health, Life, Travel, Home, Motor, Personal Accident, Critical Illness, Helper, Other) · Insured (Relation → Household Members) · Insurer (Relation → Vendor DB) · Policy Number (Text) · Policy Start (Date) · Renewal Date (Date) · Annual Premium (Number) · Premium Frequency (Select: Monthly, Quarterly, Semi-annual, Annual) · Riders (Text — one per line, e.g. "Critical Illness Rider $200k") · Beneficiaries (Text — name + percentage, one per line) · Coverage Amount (Number) · Agent Name (Text) · Agent Contact (Text — phone or email) · Claim Process (Text) · Claim Contact (Text) · Policy Document (Relation → Documents) · Claims (Relation → Medical Records) · Premium Charges (Relation → Household Tracker) · Status (Select: Active, Lapsed, Pending Renewal, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden) · Notes (Text — exclusions, special conditions)
+
+### Schedule
+One row per recurring activity. Linked to Household Members and Vendor DB.
+Columns: Activity (Title) · Child (Relation → Household Members) · Day (Multi-select: Mon, Tue, Wed, Thu, Fri, Sat, Sun) · Start Time (Text — e.g. "7:30am") · End Time (Text) · Location (Text) · Map Link (URL) · Category (Select: School, Enrichment, Sports, Medical, Family, Other) · Recurrence (Select: Weekly, Bi-weekly, Monthly, Per Term, One-off) · Term (Multi-select: Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round) · Items to Bring (Text) · Pickup By (Relation → Household Members) · Vendor (Relation → Vendor DB) · Next Session (Date — auto-updated to next upcoming occurrence) · Status (Select: Active, Paused, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden, recurring series ID) · Last Synced (Date — hidden) · Notes (Text)
+
+### Medical Records
+One row per visit or medical event. Linked to Household Members and Vendor DB.
+Columns: Record (Title) · Patient (Relation → Household Members) · Date (Date) · Type (Select: Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Other) · Clinic (Relation → Vendor DB) · Diagnosis / Notes (Text) · Amount (Number) · Insurance Claim (Select: Not Applicable, Pending, Submitted, Approved, Rejected) · Insurance Policy (Relation → Insurance Policies) · Follow-up Date (Date) · Follow-up Notes (Text) · Receipt (File) · Status (Select: Logged, Needs Family Input, Resolved) · Question for Family (Text) · Calendar Event ID (Text — hidden, for follow-up calendar event) · Last Synced (Date — hidden) · Notes (Text)
+
+### Payments
+One row per confirmed payment. Linked to Household Tracker and Household Members.
+Columns: Payment ID (Title — e.g. "SP Group — 2026-06-01") · Bill (Relation → Household Tracker) · Date Paid (Date) · Amount Paid (Number) · Payment Method (Select: Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other) · Source (Select: Email confirmation, WA screenshot, Statement, Manual entry) · Paid By (Relation → Household Members) · Card Used (Text — for points tracking, e.g. "DBS Altitude Visa") · Receipt (File) · Bill Source File (Rollup → Bill · Source File) · Notes (Text)
+
+### School Calendar Events
+One row per school event. Linked to Vendor DB (schools are stored as vendors).
+Columns: Event (Title — e.g. "Sparkletots — Parent-Teacher Conference") · Type (Select: Term, Holiday, Sports Day, Speech Day, PSLE, Open House, Parent Meeting, Examination, Other) · School (Relation → Vendor DB) · Start Date (Date) · End Date (Date — same as Start Date for single-day events) · Description (Text) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden)
+
+Add database names and IDs to variables.md:
 - `NOTION_DATABASE` = exact name of Household Tracker
 - `VENDOR_DATABASE` = exact name of Vendor Table
 - `MEMBERS_DATABASE` = exact name of Household Members
 - `DOCUMENTS_DATABASE` = exact name of Documents
 - `RENEWAL_PROCEDURES_DATABASE` = exact name of Renewal Procedures
+
+Add IDs for the five new databases (open each in Notion → copy the 32-character ID from the URL):
+- `INSURANCE_POLICIES_ID`
+- `SCHEDULE_DATABASE_ID`
+- `MEDICAL_RECORDS_ID`
+- `PAYMENTS_DATABASE_ID`
+- `SCHOOL_CALENDAR_ID`
 
 ---
 

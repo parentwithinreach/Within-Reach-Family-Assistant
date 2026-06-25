@@ -48,8 +48,8 @@ where PROJECT_ROOT is the root of this repository (the folder containing this SK
     - Medical Records ID
     - Payments ID
     - School Calendar Events ID
-    - Renewal Procedures ID
     - *(Remind the operator: open each database in Notion → copy the 32-character ID from the URL, between the last slash and any question mark)*
+    - *(Note: Renewal Procedures is accessed by name — no ID needed)*
 12. **Google Calendar IDs** — ask for each sub-calendar in turn:
     - Family calendar ID
     - Kids calendar ID
