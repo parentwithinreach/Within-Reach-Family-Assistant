@@ -1,5 +1,5 @@
 {
-  "_notes": "Package names in args[] must be verified before first deployment. See setup/mcp-packages.md. Notion is confirmed. Google Calendar and Gmail are unverified placeholders.",
+  "_notes": "Three MCP servers. (1) Notion — npx, no install. (2) google-workspace — workspace-mcp Python package, covers Gmail/Calendar/Drive, credentials in .env. (3) gmail-attachment-reader — Node.js, reads attachment bytes that get_thread does not return, credentials in tools/gmail-attachment-reader/. Update both absolute paths below to match the repo location on this machine.",
   "mcpServers": {
     "notion": {
       "_verified": true,
@@ -9,27 +9,17 @@
         "NOTION_API_KEY": "${NOTION_API_KEY}"
       }
     },
-    "google-calendar": {
-      "_verified": false,
-      "_action": "Replace args[] value with verified package name from setup/mcp-packages.md",
-      "command": "npx",
-      "args": ["-y", "UNVERIFIED-google-calendar-mcp-package"],
-      "env": {
-        "GOOGLE_CLIENT_ID": "${GOOGLE_CLIENT_ID}",
-        "GOOGLE_CLIENT_SECRET": "${GOOGLE_CLIENT_SECRET}",
-        "GOOGLE_REFRESH_TOKEN": "${GOOGLE_REFRESH_TOKEN}"
-      }
+    "google-workspace": {
+      "_verified": true,
+      "_path_note": "Update to absolute path of start-workspace-mcp.sh on this machine",
+      "command": "[REPO_PATH]/start-workspace-mcp.sh",
+      "args": []
     },
-    "gmail": {
-      "_verified": false,
-      "_action": "Replace args[] value with verified package name from setup/mcp-packages.md",
-      "command": "npx",
-      "args": ["-y", "UNVERIFIED-gmail-mcp-package"],
-      "env": {
-        "GOOGLE_CLIENT_ID": "${GOOGLE_CLIENT_ID}",
-        "GOOGLE_CLIENT_SECRET": "${GOOGLE_CLIENT_SECRET}",
-        "GOOGLE_REFRESH_TOKEN": "${GOOGLE_REFRESH_TOKEN}"
-      }
+    "gmail-attachment-reader": {
+      "_verified": true,
+      "_path_note": "Update to absolute path of server.mjs on this machine",
+      "command": "node",
+      "args": ["[REPO_PATH]/tools/gmail-attachment-reader/server.mjs"]
     }
   }
 }

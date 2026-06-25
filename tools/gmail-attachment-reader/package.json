@@ -1,0 +1,19 @@
+{
+  "name": "gmail-attachment-reader",
+  "version": "1.0.0",
+  "description": "MCP server — reads Gmail email attachments for the Within Reach Morning Scan",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "setup-auth": "node auth-setup.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "googleapis": "^140.0.0",
+    "pdf-parse": "^1.1.1"
+  }
+}

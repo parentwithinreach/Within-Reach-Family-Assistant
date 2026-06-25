@@ -6,7 +6,7 @@ Your assistant runs in the background. Most of the time you don't need to do any
 
 ## What it does automatically
 
-Every morning at 5:30am, your assistant scans your household email inbox and:
+Every morning at 5:00am, your assistant scans your household email inbox and:
 - Logs any invoices, bills, or renewal notices to your Notion tracker
 - Sets calendar reminders ahead of due dates
 - Flags anything that looks unusual (wrong amount, unrecognised vendor)
@@ -31,7 +31,7 @@ Open the Claude app → your household project → share the image. You don't ne
 
 Your household email address is: **[EMAIL_FORWARDING_ADDRESS]**
 
-When an invoice or bill arrives in your personal inbox, forward it to that address. Claude picks it up at 5:30am and handles the rest.
+When an invoice or bill arrives in your personal inbox, forward it to that address. Claude picks it up at 5:00am and handles the rest.
 
 Most regular bills will be set up to forward automatically — you may not need to do this manually at all.
 

@@ -2,6 +2,10 @@
 variables.md
 household.md
 .env
+start-workspace-mcp.sh
+
+# Claude Code internal state
+.claude/worktrees/
 
 # Internal planning docs
 *.html
