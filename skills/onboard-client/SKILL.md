@@ -30,6 +30,18 @@ Ask each question in order. One at a time. Wait for the answer.
 
 ---
 
+## After Round 1 — generate partial files
+
+Once Round 1 is complete, immediately generate and write `variables.md` and `household.md` to the client folder with all Round 1 data filled in. Leave all Notion IDs, Calendar IDs, and email fields blank with the placeholder `# ⚠ NOT PROVIDED — fill in Round 2`.
+
+Then say:
+
+> "Round 1 complete. variables.md and household.md have been written to clients/[Dashboard Name] — [Month] [Year]/. Upload both to the shared Google Drive folder for the client machine now, then build the 9 Notion databases on the client's Claude Code before continuing to Round 2."
+
+Wait for the operator to confirm the databases are built before proceeding.
+
+---
+
 ## Interview — Round 2: Workspace setup
 
 The client folder path is derived automatically from the client name collected in Round 1:
