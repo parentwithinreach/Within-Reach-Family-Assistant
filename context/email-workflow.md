@@ -78,9 +78,12 @@ Assign exactly one type. Use subject line as primary signal; fall back to body.
 | **Payment** | Money owed with a due date (invoice, bill, fee) |
 | **Reminder** | Follow-up or notice for an invoice already logged — see Step 4 |
 | **Receipt** | Payment already made — no action required |
-| **Renewal** | Subscription or service cycle coming up |
+| **Renewal** | Subscription or service cycle coming up — payment triggered only when invoice arrives |
 | **Form / Admin** | Submission deadline, paperwork, registration |
-| **Schedule Change** | Timing, venue, or cancellation update — no payment |
+| **Schedule** | New class or event timetable establishing a recurring cadence (e.g. enrolment confirmation, term timetable) |
+| **Schedule Change** | Update, venue change, or cancellation to an existing schedule — no payment |
+
+If a single email contains both a schedule and a payment (e.g. an enrolment confirmation with fees), treat as two separate items: one Schedule, one Payment. Process each independently through the remaining steps.
 
 ---
 
@@ -93,7 +96,7 @@ Read context/vendor-lookup.md and execute the full vendor lookup against the ext
 - If partial match: surface to client for confirmation. Do not proceed until resolved.
 - If no match: halt and flag unrecognised vendor. Do not proceed until resolved.
 
-Skip for Form / Admin and Schedule Change types.
+Skip for Form / Admin, Schedule, and Schedule Change types.
 
 ---
 
@@ -104,15 +107,23 @@ Pull out remaining fields not already filled by vendor lookup. Leave blank if no
 - **Source** — from vendor lookup (canonical name) or extracted sender for non-vendor types
 - **Amount** — figures only, include currency. Show raw text and formatted value: `$120.00 (extracted: "S$120.00")`
 - **Due date** — exact date if stated. Show raw text and converted date: `15 Jun 2026 (extracted: "payable by 15 June 2026")`. Convert relative dates using today's date.
-- **Recurrence** — from vendor lookup if set, otherwise extract. Leave blank if not stated.
 - **Action required** — anything beyond payment
 - **Notes** — anything relevant that doesn't fit above. Always append: `[Subject: …]`
+
+For **Schedule** type, extract instead:
+- **Activity name** — the class or event name
+- **Venue** — location if stated
+- **Days and times** — full recurring pattern (e.g. "Tuesdays and Thursdays, 4:00–5:00pm")
+- **Start date / End date** — term or series bounds if stated
+- **Notes** — anything relevant (coach, group, level, etc.). Always append: `[Subject: …]`
 
 ---
 
 ## Step 4 — Duplicate check
 
-Check NOTION_DATABASE for an existing row where **both** of the following match:
+For **Schedule** type: skip this step. Proceed to Step 5.
+
+For all other types: check NOTION_DATABASE for an existing row where **both** of the following match:
 - Due Date matches (exact)
 - Source matches the canonical Vendor Name **or** any Alias in the Vendor DB (case-insensitive, fuzzy — allow minor variation in how the sender name is formatted versus the canonical name)
 
@@ -130,13 +141,16 @@ This cross-channel check catches cases where the same invoice was already logged
 
 ## Step 5 — Log to Notion
 
+For **Schedule** type: do not log to NOTION_DATABASE. Proceed directly to Step 6.
+
+For all other types:
+
 | Field | Value |
 |---|---|
 | Type | From Step 2 |
 | Source | From Step 3 |
 | Amount | From Step 3 (blank if not applicable) |
 | Due Date | From Step 3 |
-| Recurrence | From Step 3 |
 | Action Required | From Step 3 |
 | Payment Link | From Step 3 (blank if not found) |
 | UEN / PayNow | From Step 3 (blank if not found) |
@@ -144,20 +158,37 @@ This cross-channel check catches cases where the same invoice was already logged
 | Card Used | Leave blank — filled on payment confirmation |
 | Status | Pending (or Paid if type is Receipt) |
 | Notes | From Step 3 |
+| Calendar Event ID | Leave blank — filled in Step 6 after calendar event is created |
 
 ---
 
 ## Step 6 — Create calendar reminder
 
-Create reminders for: Payment, Reminder, Renewal, Form / Admin only.
-Do **not** create reminders for Receipt or Schedule Change.
-
-- Open CALENDAR_NAME
-- Create event on due date
+**For Payment, Reminder, Renewal, Form / Admin:**
+- Create a single event on the due date on the appropriate sub-calendar
 - Title: `[Type]: [Source] — [Amount if applicable]`
 - Description: include Payment Link if found; include UEN / PayNow if found; include a note to check Notion for full details
-- Reminder FIRST_REMINDER_DAYS days before
-- Second reminder SECOND_REMINDER_DAYS days before
+- Reminder FIRST_REMINDER_DAYS days before; second reminder SECOND_REMINDER_DAYS days before
+- Write the returned Google Calendar event ID back to the Notion row in the `Calendar Event ID` field
+- Confirm: `↩ Calendar event created: [date]`
+
+**For Receipt:** no calendar event. Skip.
+
+**For Schedule Change:** update the existing recurring series on the relevant sub-calendar. No new reminder.
+
+**For Schedule (new recurring class or event):**
+1. Present extracted details to client for confirmation:
+   `New schedule to add — [Activity]: [Days/times], [Venue if stated], [Start–End dates if stated]. Add to calendar?`
+2. Wait for client confirmation. Do not create series until confirmed.
+3. On confirmation: create a recurring calendar series on the appropriate sub-calendar (CALENDAR_KIDS for a child's activity, CALENDAR_FAMILY for a family event).
+   - Title: `[Activity name]`
+   - Recurrence: match the extracted pattern (weekly on [day], etc.)
+   - Start/end dates: use extracted term bounds if stated; leave open-ended if not
+   - Description: include venue, any notes (coach, group, level)
+   - No payment reminders — this is a schedule entry only
+4. Confirm: `Added to calendar: [Activity] — [Days/times], starting [date][, ending [date] if bounded].`
+
+**For automated 5:30am scan:** Schedule type items cannot be confirmed automatically. Flag them for client review: `⚠ Schedule item found — requires confirmation before calendar entry is created: [Activity], [Days/times]. Reply to confirm.`
 
 ---
 

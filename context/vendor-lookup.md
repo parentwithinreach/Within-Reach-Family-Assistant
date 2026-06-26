@@ -28,7 +28,7 @@ Search for a row where:
 
 **Exact match found:**
 - Use the canonical Vendor Name from the table (overwrite whatever was extracted)
-- Auto-fill from the table: UEN / PayNow, Payment Link, Typical Amount, Preferred Payment Card, Recurrence
+- Auto-fill from the table: UEN / PayNow, Payment Link, Typical Amount, Preferred Payment Card
 - Do not re-extract these fields from the invoice — the table is the source of truth
 - Proceed to amount check (Step V3)
 
@@ -67,8 +67,7 @@ Ask the client to provide:
 - Category (Bills / Subscriptions / School / Enrichment / Medical / Insurance / Household / Government)
 - UEN / PayNow (if known)
 - Payment Link (if known)
-- Typical Amount (if recurring)
-- Recurrence (Monthly / Quarterly / Annual / Per Term / One-off)
+- Typical Amount (if known)
 
 Create a new row in VENDOR_DATABASE with Status: Active.
 Then re-run the lookup (Step V1) to confirm the row was created, and proceed with intake.

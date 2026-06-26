@@ -6,6 +6,8 @@ You have access to the Notion MCP. Build each database in the order listed — l
 
 Build all databases inside the same Notion page (the client's dashboard). Ask me for the dashboard page ID before starting if you don't already have it.
 
+**Schema source of truth:** All schemas below are verified against the Lim Family demo workspace as at 2026-06-25. Back-relations (fields that auto-appear in a DB when another DB links to it) are noted but do not need to be built manually.
+
 ---
 
 ## Build order and database names
@@ -25,7 +27,9 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 
 ---
 
-## Database schemas
+## Database schemas and views
+
+---
 
 ### 1. Household Members
 
@@ -36,12 +40,34 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Date of Birth | Date | |
 | Contact Number | Phone | |
 | Email | Email | |
-| Emergency Contact | Text | |
-| Medical Notes | Text | |
-| Doctor/Clinic | Text | |
-| Insurance Policy | Text | |
-| School/Employer | Text | |
+| Emergency Contact | Relation | → Household Members (self) — one-way, no back-relation needed |
+| Doctor / Clinic | Relation | → Vendor DB — dual |
+| School / Employer | Relation | → Vendor DB — dual |
+| Insurance Policies | Relation | → Insurance Policies — dual (other side: "Insured" on Insurance Policies) |
+| Vendors | Relation | → Vendor DB — dual (other side: "Members Linked" on Vendor DB) |
+| Allergies | Relation | → Medical Records — dual (link to allergy-related medical records) |
+| Dietary Preferences | Text | e.g. halal, vegetarian, nut-free |
+| Medical Notes | Text | Conditions, regular medications |
 | Notes | Text | |
+| Color | Select | Lavender, Sage, Grape, Flamingo, Banana, Tangerine, Peacock, Graphite, Blueberry, Basil, Tomato — Google Calendar color tag for this member |
+| Notify | Multi-select | Daily Digest, Bills, Renewals, Schedule Changes, Document Expiry, Pickup Reminders, Medical, Forms Due, Grocery |
+| Off Days | Multi-select | Mon, Tue, Wed, Thu, Fri, Sat, Sun — Helper-specific |
+| Pickup Days | Multi-select | Mon, Tue, Wed, Thu, Fri, Sat, Sun — Helper or grandparent: days they cover pickups |
+| Departure Lead Time | Number | Helper-specific: minutes before departure for prep alert |
+| Calendar Event IDs | Text | **Hidden** — school term events created on calendar |
+| Last Synced | Date | **Hidden** — last agent sync timestamp |
+
+**Back-relations (auto-created — do not build manually):** Activities (← Schedule), Bills & Obligations (← Household Tracker), Documents (← Documents), Payments Made (← Payments), Pickup Duties (← Schedule)
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Members | Table | — | Role | — |
+| By Role | Table | — | — | Group by Role |
+| Children | Table | Role = Child | Full Name A→Z | — |
+| Helpers | Table | Role = Helper | — | — |
+| Parents | Table | Role = Parent | — | — |
 
 ---
 
@@ -50,18 +76,40 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Column | Type | Options / Notes |
 |---|---|---|
 | Vendor Name | Title | |
-| Aliases | Text | Any other names this vendor appears as on invoices or emails |
-| Category | Select | Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government |
+| Aliases | Text | One per line, lowercase OK. Used for fuzzy matching by agent. |
+| Category | Select | Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government, Helper Agency, Other |
 | Status | Select | Active, Cancelled, On Hold |
 | UEN/PayNow | Text | |
 | Payment Link | URL | |
 | Typical Amount | Number | |
-| Recurrence | Select | Monthly, Quarterly, Annual, Per Term, One-off |
+| Recurrence | Select | Weekly, Fortnightly, Monthly, Quarterly, Annual, Per Term, One-off |
 | Account Number | Text | Client's customer/account number with this vendor |
 | Preferred Payment Card | Text | |
 | Vendor Email | Email | |
 | Vendor Phone | Phone | |
-| Notes | Text | |
+| Address | Text | |
+| Website | URL | |
+| Notes | Text | For clinics: doctor name, specialty, opening hours, subsidy/panel info |
+| Expected Document Type | Multi-select | Insurance Policy, Enrolment Letter, Work Permit, Tenancy Agreement, Service Contract, None — what document the agent expects for this vendor type |
+| CCAs | Text | School-only |
+| Form Teacher | Text | School-only: Name + email |
+| Subject Teachers | Text | School-only: one per line, name + email |
+| Principal | Text | School-only |
+| Members Linked | Relation | → Household Members — children attending school / patients of clinic / helpers from this agency |
+
+**Back-relations (auto-created):** Insurance Policies as Insurer (← Insurance Policies), Medical Records as Clinic (← Medical Records), Schedule (← Schedule), School Calendar Events (← School Calendar Events), Tracker Entries (← Household Tracker), Doctor/Clinic Members (← Household Members "Doctor/Clinic"), School/Employer Members (← Household Members "School/Employer")
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Vendors | Table | — | Vendor Name A→Z | — |
+| Active | Table | Status = Active | Vendor Name A→Z | — |
+| By Category | Table | Status = Active | — | Group by Category |
+| Schools | Table | Category = School, Status = Active | Vendor Name A→Z | — |
+| Medical | Table | Category = Medical, Status = Active | Vendor Name A→Z | — |
+| Insurance | Table | Category = Insurance, Status = Active | Vendor Name A→Z | — |
+| Helper Agencies | Table | Category = Helper Agency, Status = Active | — | — |
 
 ---
 
@@ -73,13 +121,30 @@ One row per document. Linked to Household Members.
 |---|---|---|
 | Document Name | Title | e.g. "Passport — Singapore" |
 | Holder | Relation | → Household Members |
-| Document Type | Select | Passport, IC/NRIC, Birth Certificate, Driving Licence, Work Permit, Employment Pass, S Pass, Dependent's Pass, Long-Term Visit Pass, FIN, Other |
+| Document Type | Select | Passport, IC/NRIC, Birth Certificate, Driving Licence, Work Permit, Employment Pass, S Pass, Dependent Pass, LTVP, FIN, Insurance Policy, Tenancy Agreement, Enrolment Letter, Service Contract, Other |
 | Country | Text | |
-| Document Number | Text | |
+| Document Number | Text | Optional — sensitive numbers should live in 1Password instead |
 | Issue Date | Date | |
 | Expiry Date | Date | |
-| Status | Select | Valid, Expired, Renewed, Cancelled |
+| Status | Select | Valid, Expired, Renewed, Cancelled, Needs Family Input |
+| Google Drive Link | URL | Or 1Password URL to the actual file |
 | Notes | Text | |
+| Question for Family | Text | Populated when Status = Needs Family Input |
+| Calendar Event IDs | Text | **Hidden** — 180/60/2 day alert event IDs |
+| Last Synced | Date | **Hidden** |
+
+**Back-relations (auto-created):** Insurance Policy Link (← Insurance Policies)
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Documents | Table | — | Expiry Date | — |
+| Valid | Table | Status = Valid | Expiry Date | — |
+| Expiring Soon | Table | Expiry Date within 180 days, Status = Valid | Expiry Date | — |
+| Expired | Table | Status = Expired | Expiry Date desc | — |
+| Needs Input | Table | Status = Needs Family Input | — | — |
+| By Holder | Table | — | — | Group by Holder |
 
 ---
 
@@ -101,9 +166,15 @@ One row per document type. Operator-maintained — not edited by clients.
 After creating this database, add these starter rows:
 - Work Permit — Singapore
 - Employment Pass — Singapore
-- Dependent's Pass — Singapore
+- Dependent Pass — Singapore
 - Passport — Singapore
 - IC/NRIC — Singapore
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Procedures | Table | — | Document Type A→Z | — |
 
 ---
 
@@ -113,23 +184,34 @@ Main intake log. One row per bill, reminder, receipt, or renewal.
 
 | Column | Type | Options / Notes |
 |---|---|---|
-| Source | Title | Vendor canonical name + short descriptor, e.g. "SP Group — May electricity" |
-| Type | Select | Payment, Reminder, Receipt, Renewal, Form/Admin, Schedule Change |
-| Vendor | Relation | → Vendor DB |
-| Member | Relation | → Household Members |
+| Bill | Title | Vendor canonical name + short descriptor, e.g. "SP Group — May electricity" |
+| Type | Select | Payment, Reminder, Renewal, Form/Admin, Receipt |
+| Status | Select | Pending, Paid, Done, Cancelled, Needs Family Input |
 | Amount | Number | |
 | Due Date | Date | |
-| Recurrence | Select | One-off, Monthly, Per term, Annual |
+| Recurrence | Select | One-off, Weekly, Fortnightly, Monthly, Quarterly, Per Term, Annual |
 | Action Required | Text | |
 | Payment Link | URL | |
 | UEN/PayNow | Text | |
-| Payment Method | Select | Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other |
-| Card Used | Text | |
-| Status | Select | Pending, Paid, Done, Cancelled, Needs Family Input |
 | Question for Family | Text | |
-| Calendar Event ID | Text | Hidden |
-| Source File | Files & Media | Google Drive URL |
+| Source File | Files & Media | Original email or screenshot for audit |
+| Calendar Event ID | Text | **Hidden** |
+| Last Synced | Date | **Hidden** |
 | Notes | Text | |
+
+**Back-relations (auto-created):** Vendor (← Vendor DB), Member (← Household Members), Insurance (← Insurance Policies), Payments (← Payments), Total Paid rollup (← Payments via Bill relation)
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Items | Table | — | Due Date | — |
+| Pending | Table | Status = Pending | Due Date | — |
+| Due This Week | Table | Due Date within 7 days, Status ≠ Paid, Status ≠ Cancelled | Due Date | — |
+| Needs Input | Table | Status = Needs Family Input | Due Date | — |
+| Paid | Table | Status = Paid | Due Date desc | — |
+| Calendar | Calendar | — | — | Group by Due Date |
+| Recurring | Table | Recurrence ≠ One-off, Status ≠ Cancelled | Due Date | Group by Recurrence |
 
 ---
 
@@ -141,6 +223,7 @@ One row per policy. Links to Household Members, Vendor DB, Documents, and Medica
 |---|---|---|
 | Policy Name | Title | e.g. "AIA HealthShield Gold Max — Sarah Lim" |
 | Coverage Type | Select | Health, Life, Travel, Home, Motor, Personal Accident, Critical Illness, Helper, Other |
+| Status | Select | Active, Lapsed, Pending Renewal, Cancelled, Needs Family Input |
 | Insured | Relation | → Household Members |
 | Insurer | Relation | → Vendor DB |
 | Policy Number | Text | |
@@ -158,11 +241,22 @@ One row per policy. Links to Household Members, Vendor DB, Documents, and Medica
 | Policy Document | Relation | → Documents |
 | Claims | Relation | → Medical Records |
 | Premium Charges | Relation | → Household Tracker |
-| Status | Select | Active, Lapsed, Pending Renewal, Cancelled, Needs Family Input |
 | Question for Family | Text | |
-| Calendar Event ID | Text | Hidden |
-| Last Synced | Date | Hidden |
+| Calendar Event ID | Text | **Hidden** |
+| Last Synced | Date | **Hidden** |
 | Notes | Text | Exclusions, special conditions |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Policies | Table | — | Renewal Date | — |
+| Active | Table | Status = Active | Renewal Date | — |
+| Renewing Soon | Table | Status = Active, Renewal Date within 90 days | Renewal Date | — |
+| By Coverage Type | Table | Status = Active | — | Group by Coverage Type |
+| By Insured | Table | Status = Active | — | Group by Insured |
+| Needs Input | Table | Status = Needs Family Input | — | — |
+| Lapsed / Cancelled | Table | Status = Lapsed or Status = Cancelled | Renewal Date desc | — |
 
 ---
 
@@ -174,6 +268,8 @@ One row per recurring activity. Links to Household Members and Vendor DB.
 |---|---|---|
 | Activity | Title | e.g. "Ethan — Swimming (SAFRA)" |
 | Child | Relation | → Household Members |
+| Pickup By | Relation | → Household Members |
+| Vendor | Relation | → Vendor DB |
 | Day | Multi-select | Mon, Tue, Wed, Thu, Fri, Sat, Sun |
 | Start Time | Text | e.g. "7:30am" |
 | End Time | Text | |
@@ -183,40 +279,60 @@ One row per recurring activity. Links to Household Members and Vendor DB.
 | Recurrence | Select | Weekly, Bi-weekly, Monthly, Per Term, One-off |
 | Term | Multi-select | Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round |
 | Items to Bring | Text | |
-| Pickup By | Relation | → Household Members |
-| Vendor | Relation | → Vendor DB |
 | Next Session | Date | Auto-updated to next upcoming occurrence |
 | Status | Select | Active, Paused, Cancelled, Needs Family Input |
 | Question for Family | Text | |
-| Calendar Event ID | Text | Hidden — recurring series ID |
-| Last Synced | Date | Hidden |
+| Calendar Event ID | Text | **Hidden** — recurring series ID |
+| Last Synced | Date | **Hidden** |
 | Notes | Text | |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Activities | Table | — | Next Session | — |
+| Active | Table | Status = Active | Next Session | — |
+| By Child | Table | Status = Active | — | Group by Child |
+| By Day | Table | Status = Active | Start Time | Group by Day |
+| Calendar | Calendar | Status = Active | — | Group by Next Session |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
 ### 8. Medical Records
 
-One row per visit or medical event. Links to Household Members, Vendor DB, and Insurance Policies.
+One row per visit or medical event. Links to Vendor DB and Insurance Policies.
 
 | Column | Type | Options / Notes |
 |---|---|---|
 | Record | Title | e.g. "Ethan — GP visit 2026-06-01" |
-| Patient | Relation | → Household Members |
+| Clinic | Relation | → Vendor DB |
+| Insurance Policy | Relation | → Insurance Policies |
 | Date | Date | |
 | Type | Select | Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Other |
-| Clinic | Relation | → Vendor DB |
 | Diagnosis / Notes | Text | |
 | Amount | Number | |
 | Insurance Claim | Select | Not Applicable, Pending, Submitted, Approved, Rejected |
-| Insurance Policy | Relation | → Insurance Policies |
 | Follow-up Date | Date | |
 | Follow-up Notes | Text | |
 | Receipt | Files & Media | |
 | Status | Select | Logged, Needs Family Input, Resolved |
 | Question for Family | Text | |
-| Calendar Event ID | Text | Hidden — for follow-up calendar event |
-| Last Synced | Date | Hidden |
+| Calendar Event ID | Text | **Hidden** — for follow-up calendar event |
+| Last Synced | Date | **Hidden** |
 | Notes | Text | |
+
+**Back-relations (auto-created):** Allergies (← Household Members "Allergies" — records linked as allergy documentation for a member)
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Records | Table | — | Date desc | — |
+| Follow-ups Pending | Table | Follow-up Date is set, Status = Logged | Follow-up Date | — |
+| Insurance Pending | Table | Insurance Claim = Pending or Insurance Claim = Submitted | Date desc | — |
+| Needs Input | Table | Status = Needs Family Input | — | — |
+| By Member | Table | — | Date desc | Group by Member |
 
 ---
 
@@ -228,15 +344,24 @@ One row per confirmed payment. Links to Household Tracker and Household Members.
 |---|---|---|
 | Payment ID | Title | e.g. "SP Group — 2026-06-01" |
 | Bill | Relation | → Household Tracker |
+| Paid By | Relation | → Household Members |
 | Date Paid | Date | |
 | Amount Paid | Number | |
 | Payment Method | Select | Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other |
 | Source | Select | Email confirmation, WA screenshot, Statement, Manual entry |
-| Paid By | Relation | → Household Members |
 | Card Used | Text | For points tracking, e.g. "DBS Altitude Visa" |
 | Receipt | Files & Media | |
-| Bill Source File | Rollup | Relation: Bill → Target: Source File (from Household Tracker) |
+| Bill Source File | Rollup | Relation: Bill → Target property: Source File (from Household Tracker) — auto-pulls original invoice |
 | Notes | Text | |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Payments | Table | — | Date Paid desc | — |
+| This Month | Table | Date Paid is this month | Date Paid desc | — |
+| By Card | Table | Payment Method = Credit Card | Date Paid desc | Group by Card Used |
+| By Method | Table | — | Date Paid desc | Group by Payment Method |
 
 ---
 
@@ -252,8 +377,18 @@ One row per school event. Schools are stored as vendors in Vendor DB.
 | Start Date | Date | |
 | End Date | Date | Same as Start Date for single-day events |
 | Description | Text | |
-| Calendar Event ID | Text | Hidden |
-| Last Synced | Date | Hidden |
+| Calendar Event ID | Text | **Hidden** |
+| Last Synced | Date | **Hidden** |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Events | Table | — | Start Date | — |
+| Upcoming | Table | Start Date is on or after today | Start Date | — |
+| Terms & Holidays | Table | Type = Term or Type = Holiday | Start Date | — |
+| Exams & Key Dates | Table | Type = Examination or Type = Sports Day or Type = Speech Day or Type = Parent Meeting | Start Date | — |
+| By School | Table | — | Start Date | Group by School |
 
 ---
 
@@ -327,8 +462,8 @@ Create a **4-column** layout with these headings (one per column):
 
 | Column | Heading | Embed |
 |---|---|---|
-| 1 | 📄 Documents Expiring Soon | Inline view of Documents, filtered: Expiry Date within 180 days, sorted by Expiry Date ascending |
-| 2 | 🛡️ Insurance — Renewing Soon | Inline view of Insurance Policies, filtered: Renewal Date within 90 days, sorted by Renewal Date ascending |
+| 1 | 📄 Documents Expiring Soon | Inline view of Documents, filtered: Expiry Date within 180 days, Status = Valid, sorted by Expiry Date ascending |
+| 2 | 🛡️ Insurance — Renewing Soon | Inline view of Insurance Policies, filtered: Renewal Date within 90 days, Status = Active, sorted by Renewal Date ascending |
 | 3 | 🩺 Medical Follow-ups | Inline view of Medical Records, filtered: Follow-up Date is set and Status = Logged, sorted by Follow-up Date ascending |
 | 4 | 👥 Household Members | Inline view of Household Members, no filter, grouped by Role |
 
@@ -368,6 +503,27 @@ Copy the 32-character ID from the dashboard page URL and give it to me so I can 
 ---
 
 ## After all databases are built
+
+### Step 11 — Complete Household Members relation fields
+
+Household Members is built first (Step 1), but six of its relation fields point to databases that don't exist yet at that point. Now that all ten databases exist, add these fields to Household Members.
+
+Open the Household Members database → **+** to add a property → Relation for each:
+
+| Field | Type | Target | Direction |
+|---|---|---|---|
+| Doctor / Clinic | Relation | Vendor DB | Dual — show back-relation on Vendor DB as "Doctor/Clinic Members" |
+| School / Employer | Relation | Vendor DB | Dual — show back-relation on Vendor DB as "School/Employer Members" |
+| Insurance Policies | Relation | Insurance Policies | Dual — show back-relation on Insurance Policies as "Insured" |
+| Vendors | Relation | Vendor DB | Dual — show back-relation on Vendor DB as "Members Linked" |
+| Allergies | Relation | Medical Records | Dual — show back-relation on Medical Records as "Allergies" |
+| Emergency Contact | Relation | Household Members | One-way — no back-relation |
+
+This step is run by the onboarding agent after the ten databases are built. The client does not do this manually.
+
+---
+
+### Step 12 — Record database IDs
 
 Once all ten databases exist, copy the 32-character ID from each database URL and provide them to me. I will record them in variables.md.
 

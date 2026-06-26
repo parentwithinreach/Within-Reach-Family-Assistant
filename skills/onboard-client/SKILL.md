@@ -85,15 +85,32 @@ Once all questions are answered:
    `[PROJECT_ROOT]/clients/[Dashboard Name] — [Month] [Year]/morning-scan-instructions.md`
    *(This file is installed as a scheduled task on the client's Claude Desktop during the setup call — not pasted into the Claude app)*
 
-6. **Confirm** what was written:
+6. **Complete Household Members relation fields in Notion** — Household Members is built first during setup, but six of its relation fields point to databases that don't exist at that point. Once all ten databases are confirmed built (all IDs collected in Step 11 of the interview), use the Notion MCP to add these properties to the Household Members database:
+
+   | Field | Target DB | Direction |
+   |---|---|---|
+   | Doctor / Clinic | Vendor DB | Dual |
+   | School / Employer | Vendor DB | Dual |
+   | Insurance Policies | Insurance Policies | Dual |
+   | Vendors | Vendor DB | Dual |
+   | Allergies | Medical Records | Dual |
+   | Emergency Contact | Household Members (self) | One-way, no back-relation |
+
+   The client does not do this step. Do it before handing off.
+
+   If any Notion IDs were not provided (marked `⚠ NOT PROVIDED`), skip this step and flag it in the confirmation message.
+
+7. **Confirm** what was written:
 
 ```
-Done. Four files written:
+Done. Five files written:
 
   [PROJECT_ROOT]/clients/[Dashboard Name] — [Month] [Year]/variables.md
   [PROJECT_ROOT]/clients/[Dashboard Name] — [Month] [Year]/household.md
   [PROJECT_ROOT]/clients/[Dashboard Name] — [Month] [Year]/dispatch-instructions.md
   [PROJECT_ROOT]/clients/[Dashboard Name] — [Month] [Year]/morning-scan-instructions.md
+
+Notion: Household Members relation fields added. [OR: Household Members relation fields skipped — Notion IDs not provided. Add manually after IDs are confirmed.]
 
 Next steps:
   1. Open dispatch-instructions.md → paste contents into the client's Claude app project Instructions

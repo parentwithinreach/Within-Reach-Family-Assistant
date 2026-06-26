@@ -49,9 +49,12 @@ Assign exactly one type:
 |---|---|
 | **Payment** | Money owed with a due date (invoice, bill, fee) |
 | **Reminder** | Follow-up or notice for an invoice already logged |
-| **Renewal** | Class, subscription, or school term cycle coming up |
+| **Renewal** | Subscription or service cycle coming up — payment triggered only when invoice arrives |
 | **Form / Admin** | Submission deadline, paperwork, registration |
-| **Schedule Change** | Timing, venue, or cancellation update — no payment |
+| **Schedule** | New class or event timetable establishing a recurring cadence (e.g. enrolment timetable, term schedule) |
+| **Schedule Change** | Update, venue change, or cancellation to an existing schedule — no payment |
+
+If a single message contains both a schedule and a payment (e.g. a term timetable with fees attached), treat it as two separate items: one Schedule, one Payment. Process each independently through the remaining steps.
 
 ---
 
@@ -64,7 +67,7 @@ Read context/vendor-lookup.md and execute the full vendor lookup against the ext
 - If partial match: surface to client for confirmation. Do not proceed until resolved.
 - If no match: halt and flag unrecognised vendor. Do not proceed until resolved.
 
-Skip this step for Form / Admin and Schedule Change types.
+Skip this step for Form / Admin, Schedule, and Schedule Change types.
 
 ---
 
@@ -75,15 +78,23 @@ Pull out remaining fields not already filled by vendor lookup. Leave blank if no
 - **Source** — from vendor lookup (canonical name) or extracted sender for non-vendor types
 - **Amount** — figures only, include currency. Show raw text and formatted value: `$120.00 (extracted: "S$120.00")`
 - **Due date** — exact date if stated. Show raw text and converted date: `15 Jun 2026 (extracted: "payable by 15 June 2026")`. If relative ("next Friday"), convert using today's date.
-- **Recurrence** — from vendor lookup if set, otherwise extract. Leave blank if not stated.
 - **Action required** — anything beyond payment
 - **Notes** — anything relevant that does not fit the above
+
+For **Schedule** type, extract instead:
+- **Activity name** — the class or event name
+- **Venue** — location if stated
+- **Days and times** — full recurring pattern (e.g. "Tuesdays and Thursdays, 4:00–5:00pm")
+- **Start date / End date** — term or series bounds if stated
+- **Notes** — anything relevant (coach, group, level, etc.)
 
 ---
 
 ## Step 5 — Duplicate check
 
-Check NOTION_DATABASE for an existing row where **both** of the following match:
+For **Schedule** type: skip this step. Proceed to Step 6.
+
+For all other types: check NOTION_DATABASE for an existing row where **both** of the following match:
 - Due Date matches (exact)
 - Source matches the canonical Vendor Name **or** any Alias in the Vendor DB (case-insensitive, fuzzy — allow minor OCR variation and abbreviation)
 
@@ -99,13 +110,16 @@ This cross-channel check catches cases where the same invoice arrived via WhatsA
 
 ## Step 6 — Log to Notion
 
+For **Schedule** type: do not log to NOTION_DATABASE. Proceed directly to Step 7.
+
+For all other types:
+
 | Field | Value |
 |---|---|
 | Type | From Step 2 |
 | Source | From Step 4 |
 | Amount | From Step 4 (blank if not applicable) |
 | Due Date | From Step 4 |
-| Recurrence | From Step 4 |
 | Action Required | From Step 4 |
 | Payment Link | From vendor lookup (blank if not set) |
 | UEN / PayNow | From vendor lookup (blank if not set) |
@@ -113,20 +127,52 @@ This cross-channel check catches cases where the same invoice arrived via WhatsA
 | Card Used | Leave blank |
 | Status | Pending |
 | Notes | From Step 4 |
+| Calendar Event ID | Leave blank — filled in Step 7 after calendar event is created |
 
 ---
 
 ## Step 7 — Create calendar reminder
 
-| Type | Calendar | Reminder |
+| Type | Calendar | Action |
 |---|---|---|
-| Payment, Renewal, Reminder | CALENDAR_KIDS or CALENDAR_HOUSEHOLD (based on vendor category) | Yes |
-| Form / Admin | CALENDAR_KIDS (school-related) or CALENDAR_FAMILY | Yes |
-| Schedule Change | Relevant sub-calendar | No reminder — update calendar event only |
+| Payment, Renewal, Reminder | CALENDAR_KIDS or CALENDAR_HOUSEHOLD (based on vendor category) | Create single event on due date with reminders |
+| Form / Admin | CALENDAR_KIDS (school-related) or CALENDAR_FAMILY | Create single event on due date with reminders |
+| Schedule Change | Relevant sub-calendar | Update existing recurring series — no new reminder |
+| Schedule | CALENDAR_KIDS (child's activity) or CALENDAR_FAMILY | See Schedule flow below |
 
+**For Payment, Renewal, Reminder, Form / Admin:**
 Event title: `[Type]: [Source] — [Amount if applicable]`
-Event description: include Payment Link and UEN / PayNow if set.
+Event description: include Payment Link and UEN / PayNow if set; note to check Notion for full details.
 Reminders: FIRST_REMINDER_DAYS days before, then SECOND_REMINDER_DAYS days before.
+
+**For Schedule (new recurring class or event):**
+1. Present extracted details to client for confirmation:
+   `New schedule to add — [Activity]: [Days/times], [Venue if stated], [Start–End dates if stated]. Add to calendar?`
+2. Wait for client confirmation. Do not create series until confirmed.
+3. On confirmation: create a recurring calendar series on the appropriate sub-calendar.
+   - Title: `[Activity name]`
+   - Recurrence: match the extracted pattern (weekly on [day], etc.)
+   - Start/end dates: use extracted term bounds if stated; leave open-ended if not
+   - Description: include venue, any notes (coach, group, level)
+   - No payment reminder — this is a schedule entry only
+4. Confirm: `Added to calendar: [Activity] — [Days/times], starting [date][, ending [date] if bounded].`
+
+**If Recurrence is set**, create the event as a recurring Google Calendar event using the appropriate RRULE. Do not create separate individual events.
+
+| Recurrence value | RRULE |
+|---|---|
+| Weekly | `RRULE:FREQ=WEEKLY` |
+| Fortnightly / Bi-weekly | `RRULE:FREQ=WEEKLY;INTERVAL=2` |
+| Monthly | `RRULE:FREQ=MONTHLY` |
+| Quarterly | `RRULE:FREQ=MONTHLY;INTERVAL=3` |
+| Annual / Yearly | `RRULE:FREQ=YEARLY` |
+
+Do not set an end date on the recurrence unless one is explicitly stated in the source. The recurring event repeats indefinitely.
+
+After creating the event, write the returned Google Calendar event ID back to the Notion row in the `Calendar Event ID` field.
+
+After creating the event, confirm: `↩ Recurring event created: [frequency] starting [date]`
+For a one-off event, confirm: `↩ Calendar event created: [date]`
 
 ---
 
