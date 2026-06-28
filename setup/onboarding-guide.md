@@ -1,6 +1,6 @@
 # Client Onboarding Guide
 
-Written for the operator. Complete every step in order. Do not go live until the test run in Step 12 passes cleanly.
+Written for the operator. Complete every step in order. Do not go live until the test run in Step 13 passes cleanly.
 
 Estimated time: 60–90 minutes per client.
 
@@ -418,7 +418,101 @@ Claude Code → Settings → MCP → Add → authenticate with the relevant acco
 
 ---
 
-## Step 12 — Test run
+## Step 12 — Install the Gmail attachment reader
+
+The Gmail attachment reader is a local MCP server that lets Claude read email attachments (PDFs, images). It is not part of the repo clone — it must be installed separately on each client machine.
+
+### 12a — Install Node.js
+
+Check if Node.js is installed: open Terminal (Mac) or Command Prompt (Windows) and run `node --version`.
+
+If not installed: download from **nodejs.org** → LTS version → install with defaults.
+
+### 12b — Copy the server files
+
+From your machine, copy these files from `tools/gmail-attachment-reader/` to the client machine at the same relative path inside their `.within-reach` folder:
+
+- `server.mjs`
+- `auth-setup.mjs`
+- `package.json`
+- `credentials.json` ← reusable across clients, do not regenerate
+
+Do **not** copy `token.json` (demolimfamily credentials) or `node_modules` (rebuild on client).
+
+**Mac client path:** `~/.within-reach/tools/gmail-attachment-reader/`
+**Windows client path:** `C:\Users\[username]\.within-reach\tools\gmail-attachment-reader\`
+
+### 12c — Install dependencies
+
+On the client machine, in Terminal or Command Prompt:
+
+**Mac:**
+```bash
+cd ~/.within-reach/tools/gmail-attachment-reader
+npm install
+```
+
+**Windows:**
+```
+cd C:\Users\[username]\.within-reach\tools\gmail-attachment-reader
+npm install
+```
+
+### 12d — Authenticate with the client's forwarding inbox
+
+Run the auth flow on the client machine. This generates a `token.json` specific to their Gmail forwarding address:
+
+**Mac:**
+```bash
+node auth-setup.mjs
+```
+
+**Windows:**
+```
+node auth-setup.mjs
+```
+
+A browser window opens. Sign in as the household forwarding inbox (e.g. `smiths.withinreach@gmail.com`) and click Allow. `token.json` is written automatically.
+
+If port 3000 is in use, something else is running on that port — stop it and retry.
+
+### 12e — Register in Claude Desktop config
+
+**Mac** — open `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+**Windows** — open `%APPDATA%\Claude\claude_desktop_config.json`
+
+Add to the `mcpServers` block:
+
+**Mac:**
+```json
+"gmail-attachment-reader": {
+  "command": "node",
+  "args": ["/Users/[username]/.within-reach/tools/gmail-attachment-reader/server.mjs"]
+}
+```
+
+**Windows:**
+```json
+"gmail-attachment-reader": {
+  "command": "node",
+  "args": ["C:\\Users\\[username]\\.within-reach\\tools\\gmail-attachment-reader\\server.mjs"]
+}
+```
+
+Restart Claude Desktop after saving.
+
+### 12f — Verify
+
+In Claude, type:
+
+> Use the `health_check` tool in gmail-attachment-reader
+
+Expected: "Gmail attachment reader is healthy. OAuth credentials loaded."
+
+---
+
+## Step 13 — Test run
 
 Do not go live without a clean pass on both tests.
 
@@ -440,7 +534,7 @@ Do not go live without a clean pass on both tests.
 
 ---
 
-## Step 13 — Activate the scheduled task
+## Step 14 — Activate the scheduled task
 
 The 5:30am daily scan is already configured. Confirm it is active:
 - Open Claude → Scheduled tasks (sidebar) → `within-reach-email-intake` → status should show as active
@@ -448,7 +542,7 @@ The 5:30am daily scan is already configured. Confirm it is active:
 
 ---
 
-## Step 14 — Brief the client
+## Step 15 — Brief the client
 
 Walk the client through the two things they need to do:
 
