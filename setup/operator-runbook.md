@@ -45,11 +45,12 @@ cp .env.template .env
 
 Fill in `.env` with the client's credentials. This file is gitignored and stays local.
 
-**Notion API key:**
-1. Go to notion.so/my-integrations → New integration
-2. Name it `Within Reach — [Household Name]`
-3. Copy the Internal Integration Secret → paste into `NOTION_API_KEY`
-4. In Notion, share each of the three databases with this integration (open database → ... → Add connections)
+**Notion — connect via Claude Desktop MCP connector:**
+1. Open Claude Desktop → Settings → Connectors
+2. Find Notion in the connector list and click Connect
+3. Complete the OAuth flow using the client's Notion account credentials
+4. Once connected, the Notion MCP is active — no API key or integration setup needed
+5. The onboarding assistant uses this MCP connection to build all databases in Step 5
 
 **Google credentials (covers Calendar and Gmail):**
 1. Go to console.cloud.google.com → create a project or use an existing one
@@ -79,30 +80,42 @@ Fill in what you can before the call:
 
 ---
 
-## [PRE-CALL] 4. Create the Gmail forwarding address (5 min)
+## [PRE-CALL] 4. Confirm the email forwarding address
 
-1. Go to gmail.com, sign into your operator Google account (or create a dedicated one)
-2. Create a new Gmail account: `[householdname].withinreach@gmail.com`
-   - e.g. `smiths.withinreach@gmail.com`
-3. Note the address — add it to `EMAIL_FORWARDING_ADDRESS` in variables.md
+The forwarding inbox is the client's existing personal Gmail account — not a new address created during onboarding. This must be confirmed with the client before the call.
+
+Ask the client: "Which Gmail account should we monitor for bills and invoices? This is usually your main personal email."
+
+Add the confirmed address to `EMAIL_FORWARDING_ADDRESS` in variables.md before the call begins.
+
+No new Gmail account is required. No .withinreach format is needed.
 
 ---
 
-## [PRE-CALL] 5. Build the ten Notion databases (35 min)
+## [PRE-CALL] 5. Build the Notion databases (35 min)
 
-Log into the client's Notion workspace (they should give you access before the call).
-Create ten databases. Use exactly these names in variables.md.
+**This step is done by the onboarding assistant.** Once Notion MCP is connected (Step 3), the onboarding assistant builds all databases in the client's Notion workspace using the MCP.
 
-Build them in this order — later databases link back to earlier ones via Relation fields.
+Log into the client's Notion workspace (they give you access before the call). Then open the onboarding assistant project in Claude Desktop and let it build the databases.
+
+Full schemas for all 14 databases — names, columns, types, options, and build order — are in `setup/notion-databases.md`. The onboarding assistant reads this file as its reference.
+
+Build in the order listed in notion-databases.md — later databases contain Relation fields that link back to earlier ones.
+
+**Current database list (14 total):** Household Members · Vendors · Stores · Documents · Renewal Procedures · Household Tracker · Insurance Policies · Schedule · Medical Records · Payments · School Calendar Events · Household Essentials · Vehicle Schedule · Gift Tracker
+
+After building all schemas, create the views. Each database needs filtered view tabs — full view specs are in `setup/notion-database-build.md`.
+
+After the onboarding assistant finishes, retrieve the collection URL for each database (the `collection://...` URL from the MCP data-source response) and add them to variables.md.
 
 ### Household Tracker
 Columns: Bill (Title) · Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin) · Status (Select: Pending, Paid, Done, Cancelled, Needs Family Input) · Amount (Number) · Due Date (Date) · Recurrence (Select: One-off, Weekly, Fortnightly, Monthly, Quarterly, Per Term, Annual) · Action Required (Text) · Payment Link (URL) · UEN/PayNow (Text) · Question for Family (Text) · Source File (Files & Media) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden) · Notes (Text)
 
-### Vendor Table
+### Vendors
 Columns: Vendor Name (Title) · Aliases (Text) · Category (Select: Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government, Helper Agency, Other) · Status (Select: Active, Cancelled, On Hold) · UEN/PayNow (Text) · Payment Link (URL) · Typical Amount (Number) · Recurrence (Select: Weekly, Fortnightly, Monthly, Quarterly, Annual, Per Term, One-off) · Account Number (Text) · Preferred Payment Card (Text) · Vendor Email (Email) · Vendor Phone (Phone) · Address (Text) · Website (URL) · Members Linked (Relation → Household Members) · Expected Document Type (Multi-select: Insurance Policy, Enrolment Letter, Work Permit, Tenancy Agreement, Service Contract, None) · CCAs (Text — school-only) · Form Teacher (Text — school-only: name + email) · Subject Teachers (Text — school-only: one per line, name + email) · Principal (Text — school-only) · Notes (Text)
 
 ### Household Members
-Columns: Full Name (Title) · Role (Select: Parent, Child, Grandparent, Helper, Other) · Date of Birth (Date) · Contact Number (Phone) · Email (Email) · Emergency Contact (Relation → Household Members self, one-way) · Doctor / Clinic (Relation → Vendor DB, dual) · School / Employer (Relation → Vendor DB, dual) · Insurance Policies (Relation → Insurance Policies, dual) · Vendors (Relation → Vendor DB, dual) · Allergies (Relation → Medical Records, dual) · Dietary Preferences (Text) · Medical Notes (Text) · Notes (Text) · Color (Select: Lavender, Sage, Grape, Flamingo, Banana, Tangerine, Peacock, Graphite, Blueberry, Basil, Tomato) · Notify (Multi-select: Daily Digest, Bills, Renewals, Schedule Changes, Document Expiry, Pickup Reminders, Medical, Forms Due, Grocery) · Off Days (Multi-select: Mon–Sun — helper-specific) · Pickup Days (Multi-select: Mon–Sun — helper/grandparent pickup coverage) · Departure Lead Time (Number — helper-specific: minutes before departure) · Calendar Event IDs (Text — hidden) · Last Synced (Date — hidden)
+Columns: Full Name (Title) · Role (Select: Parent, Child, Grandparent, Helper, Other) · Date of Birth (Date) · Contact Number (Phone) · Email (Email) · Emergency Contact (Relation → Household Members self, one-way) · Doctor / Clinic (Relation → Vendors, dual) · School / Employer (Relation → Vendors, dual) · Insurance Policies (Relation → Insurance Policies, dual) · Vendors (Relation → Vendors, dual) · Allergies (Relation → Medical Records, dual) · Dietary Preferences (Text) · Medical Notes (Text) · Notes (Text) · Color (Select: Lavender, Sage, Grape, Flamingo, Banana, Tangerine, Peacock, Graphite, Blueberry, Basil, Tomato) · Notify (Multi-select: Daily Digest, Bills, Renewals, Schedule Changes, Document Expiry, Pickup Reminders, Medical, Forms Due, Grocery) · Off Days (Multi-select: Mon–Sun — helper-specific) · Pickup Days (Multi-select: Mon–Sun — helper/grandparent pickup coverage) · Departure Lead Time (Number — helper-specific: minutes before departure) · Calendar Event IDs (Text — hidden) · Last Synced (Date — hidden)
 
 ### Documents
 One row per document. Linked to Household Members via a Relation field.
@@ -122,30 +135,30 @@ Columns: Document Type (Title — must match exactly: e.g. "Work Permit — Sing
 Add more rows as you onboard clients with different document types.
 
 ### Insurance Policies
-One row per policy. Linked to Household Members and Vendor DB.
-Columns: Policy Name (Title) · Coverage Type (Select: Health, Life, Travel, Home, Motor, Personal Accident, Critical Illness, Helper, Other) · Insured (Relation → Household Members) · Insurer (Relation → Vendor DB) · Policy Number (Text) · Policy Start (Date) · Renewal Date (Date) · Annual Premium (Number) · Premium Frequency (Select: Monthly, Quarterly, Semi-annual, Annual) · Riders (Text — one per line, e.g. "Critical Illness Rider $200k") · Beneficiaries (Text — name + percentage, one per line) · Coverage Amount (Number) · Agent Name (Text) · Agent Contact (Text — phone or email) · Claim Process (Text) · Claim Contact (Text) · Policy Document (Relation → Documents) · Claims (Relation → Medical Records) · Premium Charges (Relation → Household Tracker) · Status (Select: Active, Lapsed, Pending Renewal, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden) · Notes (Text — exclusions, special conditions)
+One row per policy. Linked to Household Members and Vendors.
+Columns: Policy Name (Title) · Coverage Type (Select: Health, Life, Travel, Home, Motor, Personal Accident, Critical Illness, Helper, Other) · Insured (Relation → Household Members) · Insurer (Relation → Vendors) · Policy Number (Text) · Policy Start (Date) · Renewal Date (Date) · Annual Premium (Number) · Premium Frequency (Select: Monthly, Quarterly, Semi-annual, Annual) · Riders (Text — one per line, e.g. "Critical Illness Rider $200k") · Beneficiaries (Text — name + percentage, one per line) · Coverage Amount (Number) · Agent Name (Text) · Agent Contact (Text — phone or email) · Claim Process (Text) · Claim Contact (Text) · Policy Document (Relation → Documents) · Claims (Relation → Medical Records) · Premium Charges (Relation → Household Tracker) · Status (Select: Active, Lapsed, Pending Renewal, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden) · Notes (Text — exclusions, special conditions)
 
 ### Schedule
-One row per recurring activity. Linked to Household Members and Vendor DB.
-Columns: Activity (Title) · Child (Relation → Household Members) · Day (Multi-select: Mon, Tue, Wed, Thu, Fri, Sat, Sun) · Start Time (Text — e.g. "7:30am") · End Time (Text) · Location (Text) · Map Link (URL) · Category (Select: School, Enrichment, Sports, Medical, Family, Other) · Recurrence (Select: Weekly, Bi-weekly, Monthly, Per Term, One-off) · Term (Multi-select: Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round) · Items to Bring (Text) · Pickup By (Relation → Household Members) · Vendor (Relation → Vendor DB) · Next Session (Date — auto-updated to next upcoming occurrence) · Status (Select: Active, Paused, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden, recurring series ID) · Last Synced (Date — hidden) · Notes (Text)
+One row per recurring activity. Linked to Household Members and Vendors.
+Columns: Activity (Title) · Child (Relation → Household Members) · Day (Multi-select: Mon, Tue, Wed, Thu, Fri, Sat, Sun) · Start Time (Text — e.g. "7:30am") · End Time (Text) · Location (Text) · Map Link (URL) · Category (Select: School, Enrichment, Sports, Medical, Family, Other) · Recurrence (Select: Weekly, Bi-weekly, Monthly, Per Term, One-off) · Term (Multi-select: Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round) · Items to Bring (Text) · Pickup By (Relation → Household Members) · Vendor (Relation → Vendors) · Next Session (Date — auto-updated to next upcoming occurrence) · Status (Select: Active, Paused, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden, recurring series ID) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Medical Records
-One row per visit or medical event. Linked to Vendor DB and Insurance Policies.
-Columns: Record (Title) · Clinic (Relation → Vendor DB) · Insurance Policy (Relation → Insurance Policies) · Date (Date) · Type (Select: Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Other) · Diagnosis / Notes (Text) · Amount (Number) · Insurance Claim (Select: Not Applicable, Pending, Submitted, Approved, Rejected) · Follow-up Date (Date) · Follow-up Notes (Text) · Receipt (File) · Status (Select: Logged, Needs Family Input, Resolved) · Question for Family (Text) · Calendar Event ID (Text — hidden, for follow-up calendar event) · Last Synced (Date — hidden) · Notes (Text)
+One row per visit or medical event. Linked to Vendors and Insurance Policies.
+Columns: Record (Title) · Clinic (Relation → Vendors) · Insurance Policy (Relation → Insurance Policies) · Date (Date) · Type (Select: Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Other) · Diagnosis / Notes (Text) · Amount (Number) · Insurance Claim (Select: Not Applicable, Pending, Submitted, Approved, Rejected) · Follow-up Date (Date) · Follow-up Notes (Text) · Receipt (File) · Status (Select: Logged, Needs Family Input, Resolved) · Question for Family (Text) · Calendar Event ID (Text — hidden, for follow-up calendar event) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Payments
 One row per confirmed payment. Linked to Household Tracker and Household Members.
 Columns: Payment ID (Title — e.g. "SP Group — 2026-06-01") · Bill (Relation → Household Tracker) · Date Paid (Date) · Amount Paid (Number) · Payment Method (Select: Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other) · Source (Select: Email confirmation, WA screenshot, Statement, Manual entry) · Paid By (Relation → Household Members) · Card Used (Text — for points tracking, e.g. "DBS Altitude Visa") · Receipt (File) · Bill Source File (Rollup → Bill · Source File) · Notes (Text)
 
 ### School Calendar Events
-One row per school event. Linked to Vendor DB (schools are stored as vendors).
-Columns: Event (Title — e.g. "Sparkletots — Parent-Teacher Conference") · Type (Select: Term, Holiday, Sports Day, Speech Day, PSLE, Open House, Parent Meeting, Examination, Other) · School (Relation → Vendor DB) · Start Date (Date) · End Date (Date — same as Start Date for single-day events) · Description (Text) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden)
+One row per school event. Linked to Vendors (schools are stored as vendors).
+Columns: Event (Title — e.g. "Sparkletots — Parent-Teacher Conference") · Type (Select: Term, Holiday, Sports Day, Speech Day, PSLE, Open House, Parent Meeting, Examination, Other) · School (Relation → Vendors) · Start Date (Date) · End Date (Date — same as Start Date for single-day events) · Description (Text) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden)
 
 **After building all schemas, create the views.** Each database needs filtered view tabs so the client and agent can find the right data quickly. Full view specs (names, types, filters, sorts, groups) for all ten databases are in `setup/notion-database-build.md` under each database's "Views to create" section. Build the views before populating data.
 
 Add database names and IDs to variables.md:
 - `NOTION_DATABASE` = exact name of Household Tracker
-- `VENDOR_DATABASE` = exact name of Vendor Table
+- `VENDOR_DATABASE` = exact name of Vendors
 - `MEMBERS_DATABASE` = exact name of Household Members
 - `DOCUMENTS_DATABASE` = exact name of Documents
 - `RENEWAL_PROCEDURES_DATABASE` = exact name of Renewal Procedures
@@ -170,8 +183,8 @@ Open `prompts/intake/excel-intake.md` and follow the data handling rule there be
 3. Export or copy only the vendor/bills and activity schedule columns — no personal info
 4. Share that sanitised extract into the Claude chat
 5. Run the prompt in `prompts/intake/excel-intake.md`
-6. Review output, correct vendor names and aliases, copy into Notion Vendor Table
-7. Copy activities reference into household.md
+6. Review output, correct vendor names and aliases, copy into Notion Vendors
+7. Add activities to the Schedule database in Notion — one row per activity with day, time, location, items needed, and pickup person
 
 **Sensitive data (directly into Notion — never through Claude):**
 8. Open Notion Household Members database and the client's Excel side by side
@@ -183,35 +196,34 @@ After this step, skip or abbreviate Steps 8–9 for data already captured.
 
 ---
 
-## [ON CALL] 7. Complete household.md (20 min, or top up after Step 6)
+## [ON CALL] 7. Populate Household Members and Schedule in Notion (20 min, or top up after Step 6)
 
-```bash
-cp household.template.md household.md
-```
+All household composition data lives in Notion — not in any local file.
 
-Open household.md and work through it with the client on screen share:
+Open the **Household Members** database and the **Schedule** database side by side with the client on screen share.
 
-**Children** — name, school, year for each child
+**Household Members — one row per person:**
+- Parents: full name, contact number, email, notification preferences (Notify field)
+- Children: full name, school (Relation → Vendors), date of birth
+- Grandparents: full name, pickup days (Pickup Days multi-select)
+- Helper: full name, off days, pickup days, departure lead time (minutes before leaving for prep alert — default 30)
 
-**Parents** — confirm notification preferences, adjust if needed
-
-**Grandparents** — get exact pickup days from client. If variable week to week, note that and leave pickup routing to manual triage.
-
-**Helper** — name, departure lead time (ask: how many minutes before leaving does she need to start getting the kids ready? Default 30.)
-
-**Activities Reference** — go through every regular activity:
+**Schedule — one row per recurring activity:**
+Go through every regular activity with the client:
 - What day and time?
-- Where?
-- What does the child need to bring?
-- Who does pickup?
+- Where? (Location + Map Link)
+- What does the child need to bring? (Items to Bring)
+- Who does pickup? (Pickup By → Household Members)
+- Linked child (Child → Household Members)
+- Vendor if applicable (Vendor → Vendors)
 
-This is the most time-consuming part. Don't rush it — this table drives the departure alerts and pickup routing.
+This is the most time-consuming part. Don't rush it — the Schedule database drives departure alerts and pickup routing.
 
 ---
 
-## [ON CALL] 8. Populate the Vendor Table (15 min, or top up after Step 6)
+## [ON CALL] 8. Populate the Vendors (15 min, or top up after Step 6)
 
-In Notion, open the Vendor Table and add a row for every regular bill and expense. Work through the list with the client:
+In Notion, open the Vendors and add a row for every regular bill and expense. Work through the list with the client:
 
 - Utilities (electricity, water, internet, phone)
 - School fees — one row per school
@@ -386,7 +398,7 @@ the MCP connections are not carrying across to the mobile session. In this case:
 1. Forward any invoice to the forwarding address
 2. In Claude, type: `check my email`
 3. Verify: email is parsed, vendor is matched, Notion row created, calendar reminder set
-4. If vendor is unrecognised: add it to the Vendor Table and re-run
+4. If vendor is unrecognised: add it to the Vendors and re-run
 
 ### Test 3 — Morning Scan digest delivery
 1. In Claude, type: `run morning scan`
@@ -422,9 +434,10 @@ Walk through:
 
 ## Post-onboarding checklist
 
-- [ ] variables.md fully completed and saved (all five database names included)
-- [ ] household.md fully completed including all activities
-- [ ] All five Notion databases created: Household Tracker, Vendor Table, Household Members, Documents, Renewal Procedures
+- [ ] variables.md fully completed and saved (all database names and collection URLs included)
+- [ ] Household Members database populated for all household members
+- [ ] Schedule database populated with all recurring activities
+- [ ] All 14 Notion databases built by the onboarding assistant
 - [ ] Renewal Procedures database pre-populated with document types relevant to this client
 - [ ] Documents database populated for all household members (via CSV import — never through Claude chat)
 - [ ] Gmail filter active and tested

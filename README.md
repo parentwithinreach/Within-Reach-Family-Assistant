@@ -93,7 +93,7 @@ Module add-on (existing client): $300–500 + retainer bump.
 ## Tech stack
 
 - **Claude** — claude-sonnet-4-6
-- **Notion** — bill tracker, vendor table, members table
+- **Notion** — bill tracker, Vendors database, Household Members database
 - **Google Calendar** — four sub-calendars (Family, Kids, Household, Medical)
 - **Gmail** — forwarding inbox for automated email intake
 - **Google Drive** — per-client config folder, accessible by operator

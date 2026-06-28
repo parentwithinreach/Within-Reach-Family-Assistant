@@ -2,6 +2,93 @@
 
 ---
 
+## 2026-06-28 (sessions 7–8)
+
+### 1. Data/logic separation — household data moved from markdown to Notion
+
+**Problem:** `household.md` was a per-client data file containing hardcoded member names, pickup assignments, and activities. This meant every new client needed a custom-generated `household.md`, and the live data in Notion and the file could drift out of sync. The same data was being maintained in two places.
+
+**Root cause:** The original design predated the Notion databases. When Household Members and Schedule were built in Notion, household.md was never updated to reflect that the data had moved.
+
+**Changes:**
+- `household.md` — full rewrite. All hardcoded Lim family data removed. Now a universal query guide (same for all clients, checked into the repo): teaches the assistant how to query the Household Members and Schedule databases, which fields to use, and how to route pickup and notifications. Never generated per client.
+- `CLAUDE.md` — Step 2 updated: household.md is described as "a universal query guide checked into the repo. If it does not exist, something is wrong with the installation — flag it and stop." Removed fallback to `household.template.md`.
+- `setup/operator-project-instructions.md` — Artifact 2 (per-client `household.md` generation) removed. Artifact count corrected from 4 to 3. Upload list updated: `household.template.md` noted as no longer used.
+- `setup/onboarding-guide.md` — Step 4 rewritten: operators now populate Household Members and Schedule in Notion directly rather than copying and filling a template file.
+
+---
+
+### 2. Naming consistency — "Vendors" and "Household Members" standardised across all files
+
+**Problem:** The Vendors database was referred to as "Vendor DB", "vendor table", "Vendor Table", and "Vendors" inconsistently across 8+ files. Household Members was similarly inconsistent. This caused query mismatches and confusion when cross-referencing files.
+
+**Changes (replace_all across every active file):**
+- `context/vendor-lookup.md` — "vendor table" → "Vendors database"
+- `context/whatsapp-workflow.md` — "Vendor DB" → "Vendors" (2 instances)
+- `context/email-workflow.md` — "Vendor DB" → "Vendors database" (2 instances)
+- `setup/operator-runbook.md` — "Vendor DB" / "Vendor Table" → "Vendors" throughout
+- `setup/client-brief.md` — "vendor table" → "Vendors database"
+- `setup/notion-database-build.md` — "Vendor DB" → "Vendors" throughout
+- `household.md` — `Emergency Contact` field type corrected from Text to Relation → Household Members (matching live Notion schema)
+- `setup/changelog.md` — intentionally not changed (historical record; old names document past state)
+
+---
+
+### 3. Add Google Drive filing steps to intake workflows
+
+**Changes:**
+- `context/whatsapp-workflow.md` — Step 6a added: before creating a Notion row, file the original attachment to DRIVE_INVOICES_FOLDER with naming convention `YYYY-MM-DD [Vendor Name] [Type][ Amount].[ext]`. Google Drive URL saved and written to Notion row in Step 6b.
+- `context/email-workflow.md` — Step 5a added: same filing logic for email attachments. Step 5b (Notion row) updated to include `Source File` field pointing to the Drive URL.
+
+---
+
+### 4. Add guard for missing RENEWAL_PROCEDURES_DATABASE
+
+**Changes:**
+- `context/member-expiry.md` — Step E2 now checks if `RENEWAL_PROCEDURES_DATABASE` is blank before querying. If blank: skips lookup, uses a fallback description, does not halt.
+- `variables.md` — `RENEWAL_PROCEDURES_DATABASE` and `RENEWAL_PROCEDURES_DATABASE_URL` declared as empty variables (previously existed only as a comment — the guard check couldn't evaluate a comment).
+- `variables.template.md` — same: variable declared explicitly with explanation.
+
+---
+
+### 5. Four additional Notion databases discovered and documented
+
+**Problem:** The Lim demo workspace contained 14 databases but the runbook, variables, and build guide only covered 10. Stores, Household Essentials, Vehicle Schedule, and Gift Tracker existed in Notion but were undocumented.
+
+**Changes:**
+- `setup/notion-databases.md` — **new file**. Single source of truth for all 14 database schemas, build order, and dependency map. Replaces the inline schemas previously scattered across `operator-runbook.md` and `notion-database-build.md`. Schemas for all 4 new databases fetched from live Notion MCP. Build order accounts for all Relation field dependencies.
+- `variables.md` — all 4 new databases added with exact collection URLs from Notion.
+- `variables.template.md` — all 4 new databases added with blank `_URL` slots.
+
+---
+
+### 6. Onboarding flow corrections
+
+**Problem:** Several steps in the runbook and onboarding agent described the wrong approach for Notion connection, the Gmail forwarding address, and the interview questions.
+
+**Changes — `setup/operator-runbook.md`:**
+- **Step 3 (credentials) — Notion:** removed manual API key / notion.so/my-integrations approach. Now instructs connecting Notion MCP via Claude Desktop → Settings → Connectors (OAuth). No API key required; the connector handles authentication.
+- **Step 4 (forwarding inbox):** rewritten. The forwarding inbox is the client's existing personal Gmail account — not a new `.withinreach@gmail.com` address. Must be confirmed with the client before the call and added to `EMAIL_FORWARDING_ADDRESS` in variables.md pre-call.
+- **Step 5 (database build):** updated to say the onboarding assistant builds all 14 databases via Notion MCP. References `setup/notion-databases.md` for schemas. Count updated from 10 to 14.
+- **Step 6 (Excel intake), item 7:** "Copy activities reference into household.md" → "Add activities to the Schedule database in Notion."
+- **Step 7 (household.md):** entire "Complete household.md" section replaced with "Populate Household Members and Schedule in Notion." Instructions now match the Notion database fields directly.
+- **Post-onboarding checklist:** "household.md fully completed including all activities" removed. Replaced with: Household Members populated, Schedule populated, all 14 databases built.
+
+**Changes — `setup/operator-project-instructions.md`:**
+- **Round 1:** reduced from 9 questions to exactly 7: Family surname, Notion Dashboard name, number of parents, number of children, number of grandparents, number of great-grandparents, number of helpers/household staff. Individual member names, activities, reminder defaults, and calendar names removed. Note added: calendar sub-calendar names are standard and set up by operator before the call.
+- **Round 2:** email forwarding address question removed (collected pre-call, not during the interview). Points tracking opt-in question removed.
+
+---
+
+### 7. gmail-attachment-reader setup documentation
+
+**Changes — `tools/gmail-attachment-reader/README.md`:**
+- **Step 0 added:** confirm Node.js 18+ is installed before running any setup commands.
+- **Step 2b added:** add the client's Gmail address as a GCP test user (APIs & Services → OAuth consent screen → Test users) before running `auth-setup.mjs`. Without this step the OAuth flow fails with "access blocked" for apps in Testing mode.
+- Auth step reworded: "sign in as the client's Gmail account" (not "household forwarding inbox" — the inbox is the client's personal email, not a separate account).
+
+---
+
 ## 2026-06-26 (session 6)
 
 ### Household Members relation fields built by onboarding agent, not manually

@@ -1,57 +1,93 @@
 # Client Variables
 # Fill in all fields before first use. Save this file as variables.md in this folder.
+# Fields marked ⚠ REQUIRED must be filled before the assistant can operate.
+# Fields marked (optional) can be left blank and filled later.
 
-HOUSEHOLD_NAME=
-CLIENT_WORKSPACE_FOLDER=
+HOUSEHOLD_NAME=                          # ⚠ REQUIRED — family surname or identifier
+CLIENT_WORKSPACE_FOLDER=                 # ⚠ REQUIRED — full path to this folder on this machine
 
-# Notion database IDs — 32-character IDs from the Notion URL (after the last slash, before any ?)
-DASHBOARD_PAGE_ID=
-HOUSEHOLD_TRACKER_ID=
-VENDOR_DATABASE_ID=
-MEMBERS_DATABASE_ID=
-DOCUMENTS_DATABASE_ID=
-INSURANCE_POLICIES_ID=
-SCHEDULE_DATABASE_ID=
-MEDICAL_RECORDS_ID=
-PAYMENTS_DATABASE_ID=
-SCHOOL_CALENDAR_ID=
+# ─── Notion database names ───────────────────────────────────────────────────
+# Exact names as they appear in Notion. Used as fallback if collection URLs are unavailable.
+# Always prefer querying by _URL — it is exact and bypasses name search.
 
-# Notion databases — exact names as they appear in Notion (used for search-by-name queries)
-NOTION_DATABASE=
-VENDOR_DATABASE=
-MEMBERS_DATABASE=
-DOCUMENTS_DATABASE=
+NOTION_DATABASE=Household Tracker
+VENDOR_DATABASE=Vendors
+MEMBERS_DATABASE=Household Members
+SCHEDULE_DATABASE=Schedule
+DOCUMENTS_DATABASE=Documents
+INSURANCE_DATABASE=Insurance Policies
+MEDICAL_DATABASE=Medical Records
+PAYMENTS_DATABASE=Payments
+SCHOOL_CALENDAR_DATABASE=School Calendar Events
+
+STORES_DATABASE=Stores
+HOUSEHOLD_ESSENTIALS_DATABASE=Household Essentials
+VEHICLE_SCHEDULE_DATABASE=Vehicle Schedule
+GIFT_TRACKER_DATABASE=Gift Tracker
+
+# RENEWAL_PROCEDURES_DATABASE — optional. Leave blank until this database is built in Notion.
+# Member expiry Step E2 will skip renewal procedure lookup until this is populated.
 RENEWAL_PROCEDURES_DATABASE=
 
-# Calendar sub-calendars — must exist in the household Google Calendar account
+# ─── Notion collection URLs ───────────────────────────────────────────────────
+# 32-character collection IDs from the Notion MCP (collection://...).
+# Find them by fetching each database via the Notion MCP and reading the data-source URL.
+# ⚠ REQUIRED — the assistant queries these directly. Name-based search is a fallback only.
+
+NOTION_DATABASE_URL=collection://
+VENDOR_DATABASE_URL=collection://
+MEMBERS_DATABASE_URL=collection://
+SCHEDULE_DATABASE_URL=collection://
+DOCUMENTS_DATABASE_URL=collection://
+INSURANCE_DATABASE_URL=collection://
+MEDICAL_DATABASE_URL=collection://
+PAYMENTS_DATABASE_URL=collection://
+SCHOOL_CALENDAR_DATABASE_URL=collection://
+STORES_DATABASE_URL=collection://
+HOUSEHOLD_ESSENTIALS_DATABASE_URL=collection://
+VEHICLE_SCHEDULE_DATABASE_URL=collection://
+GIFT_TRACKER_DATABASE_URL=collection://
+RENEWAL_PROCEDURES_DATABASE_URL=collection://
+
+# ─── Google Calendar sub-calendars ───────────────────────────────────────────
+# Sub-calendar names — must exist in the household Google Calendar account.
+
 CALENDAR_FAMILY=Family
 CALENDAR_KIDS=Kids
 CALENDAR_HOUSEHOLD=Household
 CALENDAR_MEDICAL=Medical
 
-# Calendar IDs — from Google Calendar settings for each sub-calendar
+# Google Calendar IDs — from Google Calendar Settings → select calendar → Calendar ID
 CALENDAR_FAMILY_ID=
 CALENDAR_KIDS_ID=
 CALENDAR_HOUSEHOLD_ID=
 CALENDAR_MEDICAL_ID=
 
-# Bill / deadline reminder defaults
+# ─── Reminder timing defaults ─────────────────────────────────────────────────
+
 FIRST_REMINDER_DAYS=7
 SECOND_REMINDER_DAYS=2
-
-# Document renewal reminder defaults
 DOC_RENEWAL_LEAD_DAYS=180
 ID_EXPIRY_REMINDER_DAYS=60
 
-# Email intake
-EMAIL_PROVIDER=
+# ─── Email intake ─────────────────────────────────────────────────────────────
+
+EMAIL_PROVIDER=Gmail
 EMAIL_MODE=forwarding
-EMAIL_FORWARDING_ADDRESS=
+EMAIL_FORWARDING_ADDRESS=               # ⚠ REQUIRED for forwarding mode
 EMAIL_SEARCH_QUERY=invoice OR bill OR payment OR renewal OR "due date" is:unread
 
 # Parent email addresses — for daily digest delivery
 PARENT1_EMAIL=
-PARENT2_EMAIL=
+PARENT2_EMAIL=                          # (optional — skip if single parent)
 
-# Points tracking — set to true to enable card spend flagging
+# ─── Google Drive filing ──────────────────────────────────────────────────────
+# Folder where parsed invoices, bills, and receipts are filed.
+# Use the Google Drive folder ID (from the folder URL: drive.google.com/drive/folders/[ID])
+# All attachments are named: YYYY-MM-DD [Vendor] [Type][ Amount].[ext]
+
+DRIVE_INVOICES_FOLDER=                   # ⚠ REQUIRED for attachment filing
+
+# ─── Points tracking ──────────────────────────────────────────────────────────
+
 POINTS_TRACKING_OPT_IN=false

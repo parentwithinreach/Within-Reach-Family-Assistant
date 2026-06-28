@@ -46,8 +46,8 @@ Open variables.md and complete:
 | HOUSEHOLD_NAME | Family surname or identifier, e.g. "The Smiths" |
 | CLIENT_WORKSPACE_FOLDER | Full path to this Google Drive folder |
 | NOTION_DATABASE | Exact name of the bill/deadline tracker (create in Step 5) |
-| VENDOR_DATABASE | Exact name of the vendor table (create in Step 5) |
-| MEMBERS_DATABASE | Exact name of the members table (create in Step 5) |
+| VENDOR_DATABASE | Exact name of the Vendors database (create in Step 5) |
+| MEMBERS_DATABASE | Exact name of the Household Members database (create in Step 5) |
 | CALENDAR_FAMILY | Name of the Family sub-calendar (create in Step 6) |
 | CALENDAR_KIDS | Name of the Kids sub-calendar |
 | CALENDAR_HOUSEHOLD | Name of the Household sub-calendar |
@@ -62,29 +62,32 @@ Open variables.md and complete:
 
 ---
 
-## Step 4 — Fill in household.md
+## Step 4 — Populate Household Members and Schedule in Notion
 
-Copy the template:
+`household.md` is a universal query guide checked into the repo — do not copy or edit it. All household data lives in Notion.
 
-```
-cp household.template.md household.md
-```
+With the client on the call, populate two databases directly in their Notion workspace:
 
-Go through household.md with the client on the call. Fill in:
+**Household Members** — one row per person:
+- Add parents, children, grandparents, helper
+- Fill in: Full Name, Role, Contact Number, Email, Notify (multi-select), Pickup Days (grandparents/helper), Off Days (helper), Departure Lead Time (helper)
 
-- **Children** — name, school, year for each child
-- **Parents** — names, confirm default notification and ownership settings, add or remove options as needed
-- **Grandparents** — names, assigned pickup days, notification preferences
-- **Helper** — name, departure lead time (default 30 minutes)
-- **Activities Reference** — every regular activity per child: day, time, location, items needed, who does pickup
+**Schedule** — one row per recurring activity:
+- Add every regular activity per child: school, enrichment, sports
+- Fill in: Activity, Child (relation), Day, Start Time, End Time, Location, Items to Bring, Pickup By (relation), Vendor (relation), Recurrence, Status
 
-This section takes the most time. Do it live with the client — they know their schedule, you configure it.
+This section takes the most time. Do it live with the client — they know their schedule.
+
+Refer to `setup/notion-database-build.md` for the full field schemas if any column is unclear.
 
 ---
 
-## Step 5 — Build the three Notion databases
+## Step 5 — Build all Notion databases
 
-Create all three in the client's Notion workspace. Use exact names matching variables.md.
+Create all ten in the client's Notion workspace. Use exact names matching variables.md.
+
+Refer to `setup/notion-database-build.md` for the full build order, schemas, and views.
+In summary:
 
 ### Bill / Deadline Tracker (NOTION_DATABASE)
 
@@ -103,7 +106,7 @@ Create all three in the client's Notion workspace. Use exact names matching vari
 | Status | Select | Pending, Paid, Done, Cancelled |
 | Notes | Text | |
 
-### Vendor Table (VENDOR_DATABASE)
+### Vendors (VENDOR_DATABASE)
 
 | Column | Type | Options |
 |---|---|---|
@@ -121,9 +124,9 @@ Create all three in the client's Notion workspace. Use exact names matching vari
 | Vendor Phone | Phone | |
 | Notes | Text | |
 
-**Populate the vendor table during onboarding.** Go through the client's regular bills and expenses — school fees, utilities, subscriptions, enrichment classes, insurance, condo management, domestic helper agency. Add a row for each. Get the UEN numbers where possible (check past invoices). This table is what prevents hallucinations during intake.
+**Populate Vendors during onboarding.** Go through the client's regular bills and expenses — school fees, utilities, subscriptions, enrichment classes, insurance, condo management, domestic helper agency. Add a row for each. Get the UEN numbers where possible (check past invoices). This database is what prevents hallucinations during intake.
 
-### Household Members Table (MEMBERS_DATABASE)
+### Household Members (MEMBERS_DATABASE)
 
 | Column | Type |
 |---|---|
@@ -224,7 +227,7 @@ Do not go live without a clean pass on both tests.
 3. Confirm: email parsed, vendor matched, Notion row created, calendar reminder set
 
 ### Member expiry test
-1. In the members table, temporarily set one ID Expiry to a date within 60 days
+1. In Household Members, temporarily set one ID Expiry to a date within 60 days
 2. Trigger manually: type "run the member expiry check"
 3. Confirm a Notion renewal reminder row is created and a calendar event is set
 4. Reset the test expiry date

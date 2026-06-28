@@ -47,6 +47,8 @@ For each document, calculate days until expiry. Flag documents where days until 
 
 ## Step E2 — Fetch renewal procedure
 
+⚠ **Guard:** If RENEWAL_PROCEDURES_DATABASE is blank in variables.md, skip this step entirely for all documents. Use the fallback description below for all calendar event descriptions. Do not halt or flag — proceed to Step E3.
+
 For each document that requires an alert, look up its renewal procedure:
 
 Open RENEWAL_PROCEDURES_DATABASE. Find the row where Document Type matches the document (e.g. "Work Permit — Singapore", "Passport — UK").

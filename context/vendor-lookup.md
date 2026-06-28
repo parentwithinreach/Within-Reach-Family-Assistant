@@ -6,7 +6,7 @@ Called by whatsapp-workflow and email-workflow after parsing input and before ex
 
 ## Purpose
 
-Match the extracted sender name against the vendor table to:
+Match the extracted sender name against the Vendors database to:
 - Confirm the vendor is recognised and active
 - Auto-fill known fields (UEN, payment link, typical amount, preferred card)
 - Flag amount deviations before logging
@@ -14,7 +14,7 @@ Match the extracted sender name against the vendor table to:
 
 ---
 
-## Step V1 — Query vendor table
+## Step V1 — Query Vendors database
 
 Open VENDOR_DATABASE in Notion.
 Search for a row where:
@@ -39,22 +39,22 @@ Search for a row where:
 
 **No match found:**
 - Halt. Do not log.
-- Flag: `⚠ Unrecognised vendor: "[extracted name]" — not in vendor table. Add vendor details to VENDOR_DATABASE and resubmit, or reply with the correct vendor name.`
+- Flag: `⚠ Unrecognised vendor: "[extracted name]" — not in Vendors database. Add vendor details to VENDOR_DATABASE and resubmit, or reply with the correct vendor name.`
 - If client confirms it is a new vendor, run Step V4.
 
 ---
 
 ## Step V3 — Amount sanity check
 
-Only runs if Typical Amount is set in the vendor table.
+Only runs if Typical Amount is set in the Vendors database.
 
 Compare extracted amount against Typical Amount:
 - **Any deviation** → log the entry AND flag:
   `⚠ Amount deviation: invoice shows [extracted amount], typical amount on file is [typical amount] for [Vendor Name]. Verify before paying.`
-- Update Typical Amount in the vendor table only if the client explicitly confirms the new amount is correct.
+- Update Typical Amount in the Vendors database only if the client explicitly confirms the new amount is correct.
 - **No deviation** → proceed silently.
 
-If Typical Amount is blank in the vendor table: skip this check.
+If Typical Amount is blank in the Vendors database: skip this check.
 
 ---
 

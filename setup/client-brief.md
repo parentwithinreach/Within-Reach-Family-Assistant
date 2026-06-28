@@ -73,7 +73,7 @@ To resolve a flagged item: open Dispatch → paste the question from the briefin
 
 Examples of what you might see and how to reply:
 
-> "New vendor: Sky Trampoline Park — not in vendor table. Add?"
+> "New vendor: Sky Trampoline Park — not in Vendors database. Add?"
 > Reply: "Yes, add them — it's Emma's activity"
 
 > "Amount unclear on SP Group invoice — extracted $142.50, body says $124.50. Which is correct?"
@@ -82,16 +82,16 @@ Examples of what you might see and how to reply:
 > "Member not set for AIA premium — is this for David or Sarah?"
 > Reply: "David"
 
-If an item stays in Needs You for more than a few days, contact your operator — it may need a vendor table update or a system fix.
+If an item stays in Needs You for more than a few days, contact your operator — it may need a Vendors database update or a system fix.
 
 ---
 
 ## Adding a new vendor
 
 If a bill arrives from someone new, Claude will flag it rather than guess:
-> "⚠ Unrecognised vendor: [name] — not in vendor table"
+> "⚠ Unrecognised vendor: [name] — not in Vendors database"
 
-Reply with the vendor name to confirm, or let your operator know and they'll add it to your vendor table.
+Reply with the vendor name to confirm, or let your operator know and they'll add it to your Vendors database.
 
 ---
 

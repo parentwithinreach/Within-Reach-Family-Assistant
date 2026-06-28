@@ -11,7 +11,7 @@ Read from variables.md before executing.
 | Variable | Description |
 |---|---|
 | NOTION_DATABASE | Name of the bill/deadline tracker database in Notion |
-| VENDOR_DATABASE | Name of the vendor table in Notion |
+| VENDOR_DATABASE | Name of the Vendors database in Notion |
 | CALENDAR_KIDS | Sub-calendar for children's activities and school |
 | CALENDAR_FAMILY | Sub-calendar for family events |
 | CALENDAR_HOUSEHOLD | Sub-calendar for household tasks |
@@ -125,9 +125,9 @@ For **Schedule** type: skip this step. Proceed to Step 5.
 
 For all other types: check NOTION_DATABASE for an existing row where **both** of the following match:
 - Due Date matches (exact)
-- Source matches the canonical Vendor Name **or** any Alias in the Vendor DB (case-insensitive, fuzzy — allow minor variation in how the sender name is formatted versus the canonical name)
+- Source matches the canonical Vendor Name **or** any Alias in the Vendors database (case-insensitive, fuzzy — allow minor variation in how the sender name is formatted versus the canonical name)
 
-This cross-channel check catches cases where the same invoice was already logged via a WhatsApp screenshot — the vendor name extracted from the image may differ slightly from the email sender but both resolve to the same Vendor DB entry.
+This cross-channel check catches cases where the same invoice was already logged via a WhatsApp screenshot — the vendor name extracted from the image may differ slightly from the email sender but both resolve to the same Vendors entry.
 
 **If no match:** proceed to Step 5.
 
@@ -145,20 +145,50 @@ For **Schedule** type: do not log to NOTION_DATABASE. Proceed directly to Step 6
 
 For all other types:
 
-| Field | Value |
-|---|---|
-| Type | From Step 2 |
-| Source | From Step 3 |
-| Amount | From Step 3 (blank if not applicable) |
-| Due Date | From Step 3 |
-| Action Required | From Step 3 |
-| Payment Link | From Step 3 (blank if not found) |
-| UEN / PayNow | From Step 3 (blank if not found) |
-| Payment Method | Leave blank — filled on payment confirmation |
-| Card Used | Leave blank — filled on payment confirmation |
-| Status | Pending (or Paid if type is Receipt) |
-| Notes | From Step 3 |
-| Calendar Event ID | Leave blank — filled in Step 6 after calendar event is created |
+**5a — File original attachment to Google Drive (if applicable)**
+
+If the email had a readable attachment (PDF, image):
+
+1. Name the file using this format:
+   `YYYY-MM-DD [Vendor Name] [Type][ Amount if present].[original extension]`
+   - Date: use the invoice date if stated; otherwise today's date (YYYY-MM-DD)
+   - Vendor Name: canonical name from vendor lookup
+   - Type: Payment / Receipt / Renewal / Reminder / Form
+   - Amount: include currency and value if present — e.g. `SGD 120.50`; omit if not applicable
+   - Extension: preserve the original (.pdf, .jpg, .png)
+   - Examples:
+     - `2026-06-15 SP Group Payment SGD 120.50.pdf`
+     - `2026-07-01 Great Eastern Insurance Renewal.pdf`
+     - `2026-06-01 SAFRA Swimming Receipt SGD 85.00.jpg`
+
+2. Upload to DRIVE_INVOICES_FOLDER (from variables.md)
+3. Save the returned Google Drive file URL — used in 5b below
+
+If the email had no attachment (text only): skip 5a. Source File will be blank in Notion.
+
+---
+
+**5b — Create Notion row**
+
+Create a row in NOTION_DATABASE (Household Tracker). Use these exact property names — spelling and punctuation must match the schema exactly:
+
+| Notion Property | Type | Value |
+|---|---|---|
+| Bill | Title | [Vendor canonical name] — [short descriptor], e.g. "SP Group — Jun electricity" |
+| Type | Select | From Step 2 |
+| Status | Select | Pending (or Paid if type is Receipt) |
+| Amount | Number | Numeric value only — no currency symbol. e.g. `120.50` |
+| Due Date | Date | From Step 3 — YYYY-MM-DD |
+| Action Required | Text | From Step 3 (blank if none) |
+| Payment Link | URL | From Step 3 or vendor lookup (blank if not found) |
+| UEN/PayNow | Text | From Step 3 or vendor lookup (blank if not found) |
+| Notes | Text | From Step 3 — always append `[Subject: …]` |
+| Source File | Files & Media | Google Drive URL from Step 5a (blank if no attachment) |
+| Calendar Event ID | Text | Leave blank — filled in Step 6 after calendar event is created |
+
+**Source is not a Notion property.** The extracted vendor name feeds the Bill title and the Vendor relation — it does not map to any standalone field. After creating the row, link it to the Vendor record by adding the new row to the Vendor's "Tracker Entries" relation.
+
+**Payment Method and Card Used are not Household Tracker fields.** They live in the Payments database and are filled only on payment confirmation — do not set them here.
 
 ---
 

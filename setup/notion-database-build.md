@@ -15,15 +15,15 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | # | Database name | Key dependency |
 |---|---|---|
 | 1 | Household Members | — |
-| 2 | Vendor DB | — |
+| 2 | Vendors | — |
 | 3 | Documents | → Household Members |
 | 4 | Renewal Procedures | — |
-| 5 | Household Tracker | → Vendor DB, Household Members |
-| 6 | Insurance Policies | → Household Members, Vendor DB, Documents |
-| 7 | Schedule | → Household Members, Vendor DB |
-| 8 | Medical Records | → Household Members, Vendor DB, Insurance Policies |
+| 5 | Household Tracker | → Vendors, Household Members |
+| 6 | Insurance Policies | → Household Members, Vendors, Documents |
+| 7 | Schedule | → Household Members, Vendors |
+| 8 | Medical Records | → Household Members, Vendors, Insurance Policies |
 | 9 | Payments | → Household Tracker, Household Members |
-| 10 | School Calendar Events | → Vendor DB |
+| 10 | School Calendar Events | → Vendors |
 
 ---
 
@@ -41,10 +41,10 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Contact Number | Phone | |
 | Email | Email | |
 | Emergency Contact | Relation | → Household Members (self) — one-way, no back-relation needed |
-| Doctor / Clinic | Relation | → Vendor DB — dual |
-| School / Employer | Relation | → Vendor DB — dual |
+| Doctor / Clinic | Relation | → Vendors — dual |
+| School / Employer | Relation | → Vendors — dual |
 | Insurance Policies | Relation | → Insurance Policies — dual (other side: "Insured" on Insurance Policies) |
-| Vendors | Relation | → Vendor DB — dual (other side: "Members Linked" on Vendor DB) |
+| Vendors | Relation | → Vendors — dual (other side: "Members Linked" on Vendors) |
 | Allergies | Relation | → Medical Records — dual (link to allergy-related medical records) |
 | Dietary Preferences | Text | e.g. halal, vegetarian, nut-free |
 | Medical Notes | Text | Conditions, regular medications |
@@ -71,7 +71,7 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 
 ---
 
-### 2. Vendor DB
+### 2. Vendors
 
 | Column | Type | Options / Notes |
 |---|---|---|
@@ -199,7 +199,7 @@ Main intake log. One row per bill, reminder, receipt, or renewal.
 | Last Synced | Date | **Hidden** |
 | Notes | Text | |
 
-**Back-relations (auto-created):** Vendor (← Vendor DB), Member (← Household Members), Insurance (← Insurance Policies), Payments (← Payments), Total Paid rollup (← Payments via Bill relation)
+**Back-relations (auto-created):** Vendor (← Vendors), Member (← Household Members), Insurance (← Insurance Policies), Payments (← Payments), Total Paid rollup (← Payments via Bill relation)
 
 **Views to create after building the schema:**
 
@@ -217,7 +217,7 @@ Main intake log. One row per bill, reminder, receipt, or renewal.
 
 ### 6. Insurance Policies
 
-One row per policy. Links to Household Members, Vendor DB, Documents, and Medical Records.
+One row per policy. Links to Household Members, Vendors, Documents, and Medical Records.
 
 | Column | Type | Options / Notes |
 |---|---|---|
@@ -225,7 +225,7 @@ One row per policy. Links to Household Members, Vendor DB, Documents, and Medica
 | Coverage Type | Select | Health, Life, Travel, Home, Motor, Personal Accident, Critical Illness, Helper, Other |
 | Status | Select | Active, Lapsed, Pending Renewal, Cancelled, Needs Family Input |
 | Insured | Relation | → Household Members |
-| Insurer | Relation | → Vendor DB |
+| Insurer | Relation | → Vendors |
 | Policy Number | Text | |
 | Policy Start | Date | |
 | Renewal Date | Date | |
@@ -262,14 +262,14 @@ One row per policy. Links to Household Members, Vendor DB, Documents, and Medica
 
 ### 7. Schedule
 
-One row per recurring activity. Links to Household Members and Vendor DB.
+One row per recurring activity. Links to Household Members and Vendors.
 
 | Column | Type | Options / Notes |
 |---|---|---|
 | Activity | Title | e.g. "Ethan — Swimming (SAFRA)" |
 | Child | Relation | → Household Members |
 | Pickup By | Relation | → Household Members |
-| Vendor | Relation | → Vendor DB |
+| Vendor | Relation | → Vendors |
 | Day | Multi-select | Mon, Tue, Wed, Thu, Fri, Sat, Sun |
 | Start Time | Text | e.g. "7:30am" |
 | End Time | Text | |
@@ -301,12 +301,12 @@ One row per recurring activity. Links to Household Members and Vendor DB.
 
 ### 8. Medical Records
 
-One row per visit or medical event. Links to Vendor DB and Insurance Policies.
+One row per visit or medical event. Links to Vendors and Insurance Policies.
 
 | Column | Type | Options / Notes |
 |---|---|---|
 | Record | Title | e.g. "Ethan — GP visit 2026-06-01" |
-| Clinic | Relation | → Vendor DB |
+| Clinic | Relation | → Vendors |
 | Insurance Policy | Relation | → Insurance Policies |
 | Date | Date | |
 | Type | Select | Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Other |
@@ -367,13 +367,13 @@ One row per confirmed payment. Links to Household Tracker and Household Members.
 
 ### 10. School Calendar Events
 
-One row per school event. Schools are stored as vendors in Vendor DB.
+One row per school event. Schools are stored as vendors in Vendors.
 
 | Column | Type | Options / Notes |
 |---|---|---|
 | Event | Title | e.g. "Sparkletots — Parent-Teacher Conference" |
 | Type | Select | Term, Holiday, Sports Day, Speech Day, PSLE, Open House, Parent Meeting, Examination, Other |
-| School | Relation | → Vendor DB |
+| School | Relation | → Vendors |
 | Start Date | Date | |
 | End Date | Date | Same as Start Date for single-day events |
 | Description | Text | |
@@ -475,9 +475,9 @@ Create a **3-column** layout:
 
 | Column | Heading | Embed |
 |---|---|---|
-| 1 | 🏪 Vendors | Inline view of Vendor DB, filtered: Status = Active, sorted by Vendor Name |
-| 2 | 🏥 Clinic Contacts | Inline view of Vendor DB, filtered: Category = Medical, Status = Active |
-| 3 | 🏫 Schools | Inline view of Vendor DB, filtered: Category = School, Status = Active |
+| 1 | 🏪 Vendors | Inline view of Vendors, filtered: Status = Active, sorted by Vendor Name |
+| 2 | 🏥 Clinic Contacts | Inline view of Vendors, filtered: Category = Medical, Status = Active |
+| 3 | 🏫 Schools | Inline view of Vendors, filtered: Category = School, Status = Active |
 
 ---
 
@@ -512,10 +512,10 @@ Open the Household Members database → **+** to add a property → Relation for
 
 | Field | Type | Target | Direction |
 |---|---|---|---|
-| Doctor / Clinic | Relation | Vendor DB | Dual — show back-relation on Vendor DB as "Doctor/Clinic Members" |
-| School / Employer | Relation | Vendor DB | Dual — show back-relation on Vendor DB as "School/Employer Members" |
+| Doctor / Clinic | Relation | Vendors | Dual — show back-relation on Vendors as "Doctor/Clinic Members" |
+| School / Employer | Relation | Vendors | Dual — show back-relation on Vendors as "School/Employer Members" |
 | Insurance Policies | Relation | Insurance Policies | Dual — show back-relation on Insurance Policies as "Insured" |
-| Vendors | Relation | Vendor DB | Dual — show back-relation on Vendor DB as "Members Linked" |
+| Vendors | Relation | Vendors | Dual — show back-relation on Vendors as "Members Linked" |
 | Allergies | Relation | Medical Records | Dual — show back-relation on Medical Records as "Allergies" |
 | Emergency Contact | Relation | Household Members | One-way — no back-relation |
 
@@ -529,7 +529,7 @@ Once all ten databases exist, copy the 32-character ID from each database URL an
 
 IDs needed:
 - Household Tracker ID → `HOUSEHOLD_TRACKER_ID`
-- Vendor DB ID → `VENDOR_DATABASE_ID`
+- Vendors ID → `VENDOR_DATABASE_ID`
 - Household Members ID → `MEMBERS_DATABASE_ID`
 - Documents ID → `DOCUMENTS_DATABASE_ID`
 - Insurance Policies ID → `INSURANCE_POLICIES_ID`

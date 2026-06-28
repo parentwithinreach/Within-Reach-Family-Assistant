@@ -7,8 +7,8 @@ All context files, prompts, and variables are referenced relative to this path.
 ## On every session start
 1. Read variables.md — if it does not exist, read variables.template.md and
    tell the user to complete setup before proceeding
-2. Read household.md — if it does not exist, read household.template.md and
-   tell the user to complete household setup before proceeding
+2. Read household.md — this is a universal query guide checked into the repo.
+   If it does not exist, something is wrong with the installation — flag it and stop.
 3. Read context/triage-logic.md to load the intake routing rules
 4. Read context/whatsapp-workflow.md to load the WhatsApp intake workflow
 5. Read context/email-workflow.md to load the email intake workflow

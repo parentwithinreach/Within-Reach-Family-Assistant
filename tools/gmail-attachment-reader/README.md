@@ -22,6 +22,14 @@ Exposes one tool: **`get_gmail_attachment`**
 
 ## Setup (do this once per machine)
 
+### 0. Confirm Node.js is installed
+
+```bash
+node --version
+```
+
+Node.js 18 or later is required. If not installed, download from [nodejs.org](https://nodejs.org) and install before proceeding.
+
 ### 1. Install dependencies
 
 ```bash
@@ -32,7 +40,7 @@ npm install
 ### 2. Create Google OAuth2 credentials
 
 1. Go to [console.cloud.google.com](https://console.cloud.google.com)
-2. Select or create the Google Cloud project linked to the household forwarding inbox
+2. Select or create the Google Cloud project linked to Within Reach
 3. Enable the **Gmail API**: APIs & Services → Enable APIs → search "Gmail API"
 4. Create OAuth credentials: APIs & Services → Credentials → Create Credentials → **OAuth 2.0 Client ID**
    - Application type: **Desktop app**
@@ -45,13 +53,24 @@ npm install
 
 > **Important:** Add `http://localhost:3000/callback` to the **Authorized redirect URIs** for this OAuth client before saving.
 
-### 3. Authorize the forwarding inbox account
+### 2b. Add the client's email as a GCP test user
+
+The OAuth consent screen for this project is in "Testing" mode. Only explicitly added test users can complete the OAuth flow.
+
+1. In Google Cloud Console → APIs & Services → **OAuth consent screen**
+2. Scroll to **Test users** → click **Add users**
+3. Enter the client's email address (their personal Gmail — the one set as `EMAIL_FORWARDING_ADDRESS`)
+4. Click Save
+
+Do this before running auth-setup.mjs, or the OAuth flow will fail with an "access blocked" error.
+
+### 3. Authorize the client's Gmail account
 
 ```bash
 node auth-setup.mjs
 ```
 
-This opens a browser window. Sign in as the household forwarding inbox (e.g. `smiths.withinreach@gmail.com`) and click Allow. The script writes `token.json` to this directory.
+This opens a browser window. Sign in as the client's Gmail account (the same one added as a test user in step 2b) and click Allow. The script writes `token.json` to this directory.
 
 **token.json is sensitive** — it grants read access to the Gmail inbox. It is already in `.gitignore`. Never commit it.
 
