@@ -1,12 +1,12 @@
 # Within Reach — Notion Database Build Instructions
 
-Use this file to build all ten Notion databases for the Within Reach Family Assistant workspace.
+Use this file to build all fourteen Notion databases for the Within Reach Family Assistant workspace.
 
 You have access to the Notion MCP. Build each database in the order listed — later databases contain Relation fields that link back to earlier ones. Do not skip ahead.
 
 Build all databases inside the same Notion page (the client's dashboard). Ask me for the dashboard page ID before starting if you don't already have it.
 
-**Schema source of truth:** All schemas below are verified against the Lim Family demo workspace as at 2026-06-25. Back-relations (fields that auto-appear in a DB when another DB links to it) are noted but do not need to be built manually.
+**Schema source of truth:** All schemas below are verified against the Lim Family demo workspace. Back-relations (fields that auto-appear in a DB when another DB links to it) are noted but do not need to be built manually.
 
 ---
 
@@ -16,14 +16,18 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 |---|---|---|
 | 1 | Household Members | — |
 | 2 | Vendors | — |
-| 3 | Documents | → Household Members |
-| 4 | Renewal Procedures | — |
-| 5 | Household Tracker | → Vendors, Household Members |
-| 6 | Insurance Policies | → Household Members, Vendors, Documents |
-| 7 | Schedule | → Household Members, Vendors |
-| 8 | Medical Records | → Household Members, Vendors, Insurance Policies |
-| 9 | Payments | → Household Tracker, Household Members |
-| 10 | School Calendar Events | → Vendors |
+| 3 | Stores | — |
+| 4 | Documents | → Household Members |
+| 5 | Renewal Procedures | — |
+| 6 | Household Tracker | → Vendors, Household Members |
+| 7 | Insurance Policies | → Household Members, Vendors, Documents |
+| 8 | Schedule | → Household Members, Vendors |
+| 9 | Medical Records | → Vendors, Insurance Policies |
+| 10 | Payments | → Household Tracker, Household Members |
+| 11 | School Calendar Events | → Vendors |
+| 12 | Household Essentials | → Stores |
+| 13 | Vehicle Schedule | — |
+| 14 | Gift Tracker | → Schedule, Stores |
 
 ---
 
@@ -392,9 +396,110 @@ One row per school event. Schools are stored as vendors in Vendors.
 
 ---
 
+### 12. Household Essentials
+
+One row per regularly purchased item. Links to Stores.
+
+| Column | Type | Options / Notes |
+|---|---|---|
+| Item Name | Title | |
+| Category | Select | Fresh Food, Meat & Seafood, Dairy & Eggs, Bakery & Bread, Beverages, Pantry & Dry Goods, Snacks & Confectionery, Frozen Food, Personal Care, Health & Wellness, Household & Cleaning, Baby & Kids, Pet Care, Alcohol |
+| Status | Select | Regular, Due, Overdue, On Order, Paused |
+| Primary Store | Relation | → Stores |
+| Alternate Stores | Text | |
+| Brand | Text | |
+| Pack Size | Text | e.g. "6 x 1L" |
+| Unit of Measure | Select | kg, L, ml, pieces, rolls, packets, boxes, bottles, bags, sachets |
+| Standard Order Qty | Number | |
+| Typical Reorder Interval (days) | Number | |
+| Last Purchased | Date | |
+| Last Purchase Price | Number | |
+| Per Unit Price | Number | |
+| Reorder Link | URL | Direct product URL |
+| Price Alert | Checkbox | Flag if price changes significantly |
+| RedMart Cart Sub-Agent | Checkbox | Whether item is on the RedMart auto-cart list |
+| Packaging Image | Files & Media | |
+| Storage Photo (Pre-Use) | Files & Media | |
+| In-Use Location Photo | Files & Media | |
+| Notes | Text | |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Items | Table | — | Item Name A→Z | Group by Category |
+| Due / Overdue | Table | Status = Due or Status = Overdue | — | — |
+| On Order | Table | Status = On Order | — | — |
+| By Store | Table | — | Item Name A→Z | Group by Primary Store |
+
+---
+
+### 13. Vehicle Schedule
+
+One row per vehicle.
+
+| Column | Type | Options / Notes |
+|---|---|---|
+| Vehicle | Title | e.g. "Honda CR-V — SGX1234A" |
+| Type | Select | Car, Van, Motorcycle |
+| Registration | Text | |
+| Default Driver | Text | |
+| Currently Available | Checkbox | |
+| Monday | Text | Who has it and typical window, e.g. "Mum — school run 7–8am" |
+| Tuesday | Text | |
+| Wednesday | Text | |
+| Thursday | Text | |
+| Friday | Text | |
+| Saturday | Text | |
+| Sunday | Text | |
+| Exceptions / Notes | Text | One-off deviations from the weekly pattern |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Vehicles | Table | — | Vehicle A→Z | — |
+| Available | Table | Currently Available = true | — | — |
+
+---
+
+### 14. Gift Tracker
+
+One row per gift idea or gift given/received. Links to Schedule (birthday events) and Stores.
+
+| Column | Type | Options / Notes |
+|---|---|---|
+| Item Name | Title | |
+| Direction | Select | Outgoing, Incoming |
+| Category | Select | Books, Craft, Outdoor, STEM, Games, Clothing, Toys, Other |
+| Age Band | Select | 0–2, 3–5, 6–9, 10–12, Teen |
+| Gender | Select | Neutral, Girl, Boy |
+| Given By / To | Text | Name of child giving or receiving |
+| Recipient / Sender | Text | Name of the birthday child or gift giver |
+| Price Min | Number | |
+| Price Max | Number | |
+| Brand | Text | |
+| Where to Buy | Relation | → Stores |
+| Linked Birthday Event | Relation | → Schedule |
+| In Stash | Checkbox | Item already purchased and stored |
+| Storage Location Photo | Files & Media | |
+| Gifting History | Text | Who received this gift and when |
+| Notes | Text | |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Gifts | Table | — | Item Name A→Z | — |
+| In Stash | Table | In Stash = true | — | — |
+| Outgoing | Table | Direction = Outgoing | — | Group by Recipient / Sender |
+| Incoming | Table | Direction = Incoming | — | — |
+
+---
+
 ## Dashboard page
 
-Create this after all ten databases are built. The dashboard is a single Notion page that links to the databases via inline filtered views.
+Create this after all fourteen databases are built. The dashboard is a single Notion page that links to the databases via inline filtered views.
 
 ### Page setup
 
@@ -506,7 +611,7 @@ Copy the 32-character ID from the dashboard page URL and give it to me so I can 
 
 ### Step 11 — Complete Household Members relation fields
 
-Household Members is built first (Step 1), but six of its relation fields point to databases that don't exist yet at that point. Now that all ten databases exist, add these fields to Household Members.
+Household Members is built first (Step 1), but six of its relation fields point to databases that don't exist yet at that point. Now that all fourteen databases exist, add these fields to Household Members.
 
 Open the Household Members database → **+** to add a property → Relation for each:
 
@@ -519,24 +624,28 @@ Open the Household Members database → **+** to add a property → Relation for
 | Allergies | Relation | Medical Records | Dual — show back-relation on Medical Records as "Allergies" |
 | Emergency Contact | Relation | Household Members | One-way — no back-relation |
 
-This step is run by the onboarding agent after the ten databases are built. The client does not do this manually.
+This step is run by the onboarding agent after all fourteen databases are built. The client does not do this manually.
 
 ---
 
 ### Step 12 — Record database IDs
 
-Once all ten databases exist, copy the 32-character ID from each database URL and provide them to me. I will record them in variables.md.
+Once all fourteen databases exist, retrieve the **collection URL** for each database from the Notion MCP (it appears as `collection://...` in the data-source response when you fetch a database). These are more reliable than page IDs. Provide them to me and I will record them in variables.md.
 
-IDs needed:
-- Household Tracker ID → `HOUSEHOLD_TRACKER_ID`
-- Vendors ID → `VENDOR_DATABASE_ID`
-- Household Members ID → `MEMBERS_DATABASE_ID`
-- Documents ID → `DOCUMENTS_DATABASE_ID`
-- Insurance Policies ID → `INSURANCE_POLICIES_ID`
-- Schedule ID → `SCHEDULE_DATABASE_ID`
-- Medical Records ID → `MEDICAL_RECORDS_ID`
-- Payments ID → `PAYMENTS_DATABASE_ID`
-- School Calendar Events ID → `SCHOOL_CALENDAR_ID`
+Collection URLs needed:
+- Household Tracker → `NOTION_DATABASE_URL`
+- Vendors → `VENDOR_DATABASE_URL`
+- Household Members → `MEMBERS_DATABASE_URL`
+- Stores → `STORES_DATABASE_URL`
+- Documents → `DOCUMENTS_DATABASE_URL`
+- Insurance Policies → `INSURANCE_DATABASE_URL`
+- Schedule → `SCHEDULE_DATABASE_URL`
+- Medical Records → `MEDICAL_DATABASE_URL`
+- Payments → `PAYMENTS_DATABASE_URL`
+- School Calendar Events → `SCHOOL_CALENDAR_DATABASE_URL`
+- Household Essentials → `HOUSEHOLD_ESSENTIALS_DATABASE_URL`
+- Vehicle Schedule → `VEHICLE_SCHEDULE_DATABASE_URL`
+- Gift Tracker → `GIFT_TRACKER_DATABASE_URL`
 - Dashboard page ID → `DASHBOARD_PAGE_ID`
 
-(Renewal Procedures is accessed by name — no ID needed.)
+(Renewal Procedures — leave blank until it is created and confirmed.)
