@@ -86,6 +86,7 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | UEN/PayNow | Text | |
 | Payment Link | URL | |
 | Typical Amount | Number | |
+| Billing Currency | Select | SGD, USD, EUR, GBP, MYR, AUD, JPY, Other — default currency for invoices from this vendor |
 | Recurrence | Select | Weekly, Fortnightly, Monthly, Quarterly, Annual, Per Term, One-off |
 | Account Number | Text | Client's customer/account number with this vendor |
 | Preferred Payment Card | Text | |
@@ -117,7 +118,34 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 
 ---
 
-### 3. Documents
+### 3. Stores
+
+One row per store or supplier used for household shopping. Linked to Household Essentials and Gift Tracker.
+
+| Column | Type | Options / Notes |
+|---|---|---|
+| Store Name | Title | |
+| Type | Select | Online, Physical, Wet Market, Specialty |
+| Purchase Tier | Select | Recurring, Weekly Planned, Ad Hoc |
+| URL | URL | Store homepage or app link |
+| Address | Text | |
+| Preferred Branch | Text | |
+| Cart Sub-Agent | Checkbox | Whether a cart sub-agent is configured for this store |
+| Notes | Text | |
+
+**Back-relations (auto-created):** Primary Store (← Household Essentials), Where to Buy (← Gift Tracker)
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Stores | Table | — | Store Name A→Z | — |
+| By Type | Table | — | Store Name A→Z | Group by Type |
+| Recurring | Table | Purchase Tier = Recurring | Store Name A→Z | — |
+
+---
+
+### 4. Documents
 
 One row per document. Linked to Household Members.
 
@@ -152,7 +180,7 @@ One row per document. Linked to Household Members.
 
 ---
 
-### 4. Renewal Procedures
+### 5. Renewal Procedures
 
 One row per document type. Operator-maintained — not edited by clients.
 
@@ -182,7 +210,7 @@ After creating this database, add these starter rows:
 
 ---
 
-### 5. Household Tracker
+### 6. Household Tracker
 
 Main intake log. One row per bill, reminder, receipt, or renewal.
 
@@ -192,6 +220,7 @@ Main intake log. One row per bill, reminder, receipt, or renewal.
 | Type | Select | Payment, Reminder, Renewal, Form/Admin, Receipt |
 | Status | Select | Pending, Paid, Done, Cancelled, Needs Family Input |
 | Amount | Number | |
+| Currency | Select | SGD, USD, EUR, GBP, MYR, AUD, JPY, Other — auto-filled from vendor's Billing Currency; never aggregate across currencies |
 | Due Date | Date | |
 | Recurrence | Select | One-off, Weekly, Fortnightly, Monthly, Quarterly, Per Term, Annual |
 | Action Required | Text | |
@@ -219,7 +248,7 @@ Main intake log. One row per bill, reminder, receipt, or renewal.
 
 ---
 
-### 6. Insurance Policies
+### 7. Insurance Policies
 
 One row per policy. Links to Household Members, Vendors, Documents, and Medical Records.
 
@@ -264,7 +293,7 @@ One row per policy. Links to Household Members, Vendors, Documents, and Medical 
 
 ---
 
-### 7. Schedule
+### 8. Schedule
 
 One row per recurring activity. Links to Household Members and Vendors.
 
@@ -303,7 +332,7 @@ One row per recurring activity. Links to Household Members and Vendors.
 
 ---
 
-### 8. Medical Records
+### 9. Medical Records
 
 One row per visit or medical event. Links to Vendors and Insurance Policies.
 
@@ -340,7 +369,7 @@ One row per visit or medical event. Links to Vendors and Insurance Policies.
 
 ---
 
-### 9. Payments
+### 10. Payments
 
 One row per confirmed payment. Links to Household Tracker and Household Members.
 
@@ -351,6 +380,7 @@ One row per confirmed payment. Links to Household Tracker and Household Members.
 | Paid By | Relation | → Household Members |
 | Date Paid | Date | |
 | Amount Paid | Number | |
+| Currency | Select | SGD, USD, EUR, GBP, MYR, AUD, JPY, Other — inherited from linked Household Tracker row |
 | Payment Method | Select | Credit Card, Debit Card, Cash, Bank Transfer, PayNow, Other |
 | Source | Select | Email confirmation, WA screenshot, Statement, Manual entry |
 | Card Used | Text | For points tracking, e.g. "DBS Altitude Visa" |
@@ -369,7 +399,7 @@ One row per confirmed payment. Links to Household Tracker and Household Members.
 
 ---
 
-### 10. School Calendar Events
+### 11. School Calendar Events
 
 One row per school event. Schools are stored as vendors in Vendors.
 
