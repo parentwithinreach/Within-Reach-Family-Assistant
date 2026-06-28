@@ -2,6 +2,20 @@
 
 ---
 
+## 2026-06-28 (session 9)
+
+### Fix payment confirmation — was writing to wrong database
+
+**Problem:** The payment confirmation section in both intake workflows told the assistant to update the Household Tracker row with `Payment Method` and `Card Used`. Those fields don't exist in Household Tracker — they live in the Payments database. The workflow even stated this explicitly one paragraph earlier, then contradicted itself. The result: every payment confirmation would either silently fail to record method/card, or write to non-existent fields.
+
+**Root cause:** The Payments database was added after the payment confirmation flow was originally written. The flow was never updated to use it.
+
+**Changes:**
+- `context/whatsapp-workflow.md` — Payment Confirmation rewritten. Now: (1) updates Household Tracker row Status → Paid, then (2) creates a new Payments row with Payment ID (title), Bill (relation to HT row), Date Paid, Amount Paid, Payment Method, Card Used, Paid By (relation to Household Members), Source = "WA screenshot". Sender attribution note updated.
+- `context/email-workflow.md` — same fix applied. Source value set to "Email confirmation". Date Paid extracted from confirmation email if present.
+
+---
+
 ## 2026-06-28 (sessions 7–8)
 
 ### 1. Data/logic separation — household data moved from markdown to Notion

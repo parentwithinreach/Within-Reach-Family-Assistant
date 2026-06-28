@@ -222,22 +222,34 @@ Flag any deviations or unclear fields on a separate line:
 
 **Steps:**
 
-1. Identify the matching Notion row by Source (and amount or due date if ambiguous).
+1. Identify the matching Household Tracker row by Source (and amount or due date if ambiguous).
 
 2. Ask: `How did you pay — cash, bank transfer, or card? If card, which one?`
-   If a receipt screenshot was shared, extract payment method from it if visible.
+   If a receipt screenshot was shared, extract payment method and date from it if visible.
 
-3. Update the Notion row:
+3. Update the **Household Tracker** row:
    - Status → Paid
-   - Payment Method → [method: Credit Card / Debit Card / Cash / Bank Transfer / PayNow / Other]
-   - Card Used → [card name, e.g. "DBS Altitude Visa"] — leave blank if not card payment
 
-4. If POINTS_TRACKING_OPT_IN=true and payment method is Credit Card:
-   Flag for points tracker: `[Card Used] | [Source] | [Amount] | [Date paid]`
+4. Create a new row in the **Payments** database. Use these exact property names:
 
-5. Confirm: `Updated: [Source] — marked Paid via [Payment Method][, [Card Used] if applicable].`
+| Notion Property | Type | Value |
+|---|---|---|
+| Payment ID | Title | [Vendor canonical name] — [YYYY-MM-DD] e.g. "SP Group — 2026-06-15" |
+| Bill | Relation | Link to the Household Tracker row identified in Step 1 |
+| Date Paid | Date | Today's date (or date on receipt if shared) |
+| Amount Paid | Number | From the Household Tracker row (or receipt if different) |
+| Payment Method | Select | Credit Card / Debit Card / Cash / Bank Transfer / PayNow / Other |
+| Card Used | Text | Card name e.g. "DBS Altitude Visa" — leave blank if not card payment |
+| Paid By | Relation | Link to the sender's row in Household Members (see sender attribution below) |
+| Source | Select | WA screenshot |
+| Notes | Text | Leave blank unless there is a discrepancy to note |
 
-**Sender attribution for receipts:** the sender of the screenshot is assumed to be the person who paid. If they are forwarding on behalf of someone else, they must say so explicitly: "David paid this." If no such statement is present, attribute payment to the sender.
+5. If POINTS_TRACKING_OPT_IN=true and Payment Method is Credit Card:
+   Flag for points tracker: `[Card Used] | [Source] | [Amount Paid] | [Date Paid]`
+
+6. Confirm: `Updated: [Source] — marked Paid via [Payment Method][, [Card Used] if applicable]. Payment logged.`
+
+**Sender attribution:** the sender of the screenshot is assumed to be the person who paid. Set Paid By to their Household Members row. If they are forwarding on behalf of someone else ("David paid this"), attribute to that person instead.
 
 ---
 

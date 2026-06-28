@@ -245,22 +245,33 @@ If anything was unclear on any item: `⚠ [What was unclear]`
 
 **Steps:**
 
-1. Identify the matching Notion row by Source (and amount or due date if ambiguous).
+1. Identify the matching **Household Tracker** row by Source (and amount or due date if ambiguous).
 
 2. If triggered by the client directly, ask:
    `How did you pay — cash, bank transfer, or card? If card, which one?`
-   If triggered by a payment confirmation email, extract payment method from the email if stated.
+   If triggered by a payment confirmation email, extract payment method and date from the email if stated.
 
-3. Update the Notion row:
+3. Update the **Household Tracker** row:
    - Status → Paid
-   - Payment Method → [method: Credit Card / Debit Card / Cash / Bank Transfer / PayNow / Other]
-   - Card Used → [card name, e.g. "DBS Altitude Visa"] — leave blank if not card payment
 
-4. If POINTS_TRACKING_OPT_IN=true and payment method is Credit Card:
-   Flag for points tracker: `[Card Used] | [Source] | [Amount] | [Date paid]`
-   This will be picked up by the Points & Miles module.
+4. Create a new row in the **Payments** database. Use these exact property names:
 
-5. Confirm: `Updated: [Source] — marked Paid via [Payment Method][, [Card Used] if applicable].`
+| Notion Property | Type | Value |
+|---|---|---|
+| Payment ID | Title | [Vendor canonical name] — [YYYY-MM-DD] e.g. "SP Group — 2026-06-15" |
+| Bill | Relation | Link to the Household Tracker row identified in Step 1 |
+| Date Paid | Date | Date from confirmation email, or today's date if not stated |
+| Amount Paid | Number | From confirmation email or Household Tracker row |
+| Payment Method | Select | Credit Card / Debit Card / Cash / Bank Transfer / PayNow / Other |
+| Card Used | Text | Card name e.g. "DBS Altitude Visa" — leave blank if not card payment |
+| Paid By | Relation | Link to the relevant member's row in Household Members |
+| Source | Select | Email confirmation |
+| Notes | Text | Leave blank unless there is a discrepancy to note |
+
+5. If POINTS_TRACKING_OPT_IN=true and Payment Method is Credit Card:
+   Flag for points tracker: `[Card Used] | [Source] | [Amount Paid] | [Date Paid]`
+
+6. Confirm: `Updated: [Source] — marked Paid via [Payment Method][, [Card Used] if applicable]. Payment logged.`
 
 ---
 
