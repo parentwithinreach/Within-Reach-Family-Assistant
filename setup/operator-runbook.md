@@ -33,7 +33,7 @@ Confirm the files are there:
 ```bash
 ls
 ```
-You should see: `CLAUDE.md`, `context/`, `skills/`, `variables.template.md`, `household.template.md`
+You should see: `CLAUDE.md`, `context/`, `skills/`, `variables.template.md`
 
 ---
 
@@ -52,16 +52,20 @@ Fill in `.env` with the client's credentials. This file is gitignored and stays 
 4. Once connected, the Notion MCP is active — no API key or integration setup needed
 5. The onboarding assistant uses this MCP connection to build all databases in Step 5
 
-**Google credentials (covers Calendar and Gmail):**
-1. Go to console.cloud.google.com → create a project or use an existing one
-2. Enable APIs: Google Calendar API, Gmail API
-3. APIs & Services → Credentials → Create OAuth 2.0 Client ID (Desktop app)
-4. Copy Client ID and Client Secret → paste into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
-5. Run the OAuth flow to generate a refresh token for the client's Google account
-   - Scopes needed: `calendar.events`, `gmail.readonly`, `gmail.modify`
-6. Paste the refresh token into `GOOGLE_REFRESH_TOKEN`
+**Google (Calendar, Gmail, Drive) — no credentials file, no GCP project:**
+There is nothing to do here in advance. Google access is entirely through Claude Desktop's
+managed connectors, which the client connects themselves using their own Google account in
+Step 13 — there is no OAuth app to register, no client ID/secret, and no refresh token to mint or
+maintain. This is a deliberate change from earlier versions of this runbook, which had the
+operator create a per-client GCP project and OAuth credentials; that self-hosted path has been
+retired (see `setup/changelog.md`) because it required an operator-maintained refresh token that
+could silently expire or be revoked, breaking Gmail/Drive/Calendar intake with no warning. Email
+attachment handling is now covered by a small script the client installs in their own account —
+see Step 10a.
 
-The `.env` file is read automatically by `.claude/settings.json` at session start.
+The `.env` file is read automatically by `.claude/settings.json` at session start, and now only
+ever needs `NOTION_API_KEY` if you are running a self-hosted Notion server instead of the managed
+connector.
 
 ---
 
@@ -275,6 +279,39 @@ Test: send a dummy email with "invoice" in the subject to the client's Gmail. Co
 
 ---
 
+## [ON CALL] 10a. Install the Gmail-to-Drive Apps Script (10 min)
+
+This is the piece that gets email attachments (bills, invoices) out of Gmail and into Drive so the
+assistant can read them — see `tools/gmail-to-drive/README.md` for the full reference. It runs
+entirely inside the client's own Google account: no GCP project, no credentials file, no operator
+maintenance burden going forward.
+
+1. While signed into the **forwarding inbox account** (the same account from Step 4/10), go to
+   [script.google.com](https://script.google.com) → **New project**.
+2. Paste in the contents of `tools/gmail-to-drive/Code.gs` from this repo.
+3. Enable the **Drive API Advanced Service** (needed so image attachments get OCR'd — see below):
+   left sidebar → **Services** → **+** → **Drive API** → **Add**. One-click inside the Apps Script
+   editor, no console.cloud.google.com step, no credential.
+4. Set the three config values at the top of the script:
+   - `DRIVE_INVOICES_FOLDER_ID` — must match `DRIVE_INVOICES_FOLDER` in the client's `variables.md`
+   - `FILED_LABEL_NAME` — must match `GMAIL_TO_DRIVE_LABEL` in `variables.md` (default `WR-Filed`)
+   - `SEARCH_QUERY` — keep in sync with the Gmail filter keywords from Step 10
+5. Run the `setUpTrigger` function once from the Apps Script editor. The client will be prompted to
+   authorize — this is the client authorizing their own script, not an operator app. Click through
+   (Continue → choose account → Advanced → Go to [project] (unsafe) → Allow). The "unsafe" label is
+   normal for a personal script and is not a signal about the script's safety.
+6. Confirm the execution log shows the trigger was created (runs every 30 minutes).
+7. Send both a test PDF and a test image attachment to the monitored inbox. Confirm the image
+   produces a second `... (OCR)` file alongside the original, and that opening it shows readable
+   text — this is the mechanism the assistant depends on to read photographed/screenshotted bills,
+   since it cannot visually interpret an image file directly. See `tools/gmail-to-drive/README.md`
+   for troubleshooting if the OCR file doesn't appear.
+
+**This must be done before Step 14 (Install Morning Scan)** — the Morning Scan depends on this
+script having already filed any attachments by the time it runs.
+
+---
+
 ## [ON CALL] 11. Set up Google Calendar sub-calendars (5 min)
 
 In the client's Google Calendar:
@@ -320,44 +357,50 @@ In Claude Desktop:
 4. Claude will read CLAUDE.md and load the plugin automatically
 
 Confirm by typing: `What files have you loaded?`
-Claude should list variables.md, household.md, and the context files.
+Claude should list variables.md and the context files. Household composition is read live from
+Notion, not loaded from any file.
 
 ---
 
 ## [PRE-CALL] 13. Verify MCP packages (5 min)
 
-**Do not proceed to MCP connection until this step passes.**
+Only relevant if you are running a **self-hosted** MCP server for anything, which today means
+Notion only if you've chosen the self-hosted `@notionhq/notion-mcp-server` route instead of the
+Claude Desktop managed Notion connector. See `setup/mcp-packages.md`.
 
-Open `setup/mcp-packages.md` and confirm the status of each package:
-
-- **Notion** (`@notionhq/notion-mcp-server`) — verified. Safe to connect.
-- **Google Calendar** — check current status. If still marked `UNVERIFIED`, resolve before the call. Do not connect an unverified package to a client account.
-- **Gmail** — check current status. Same rule applies.
-
-To verify an unverified package, run the npx dry-run test described in mcp-packages.md. Only mark a package verified after confirming it connects without error.
-
-If either Google package is unverified on the day of the call: connect Notion only, complete the WhatsApp intake test, and schedule a follow-up to connect the Google MCPs once verified.
+Google (Calendar, Gmail, Drive) has no package to verify — there is no self-hosted server. The
+client connects each one directly through Claude Desktop's managed connector directory in Step 13
+below, the same way as Notion's managed connector. Nothing to check in advance.
 
 ---
 
 ## [CLIENT MAC] 13. Connect MCPs (10 min)
 
-In Claude Desktop → Settings → MCP Servers, connect each verified package:
+In Claude Desktop → Settings → Connectors, connect each of the following. All four are managed
+connectors — the client authenticates directly with their own account, no credentials file or
+GCP setup involved:
 
 **Notion**
-- Search MCP directory for Notion
+- Search connector directory for Notion
 - Connect → authenticate with the client's Notion account
 - Confirm access to their workspace
 
 **Google Calendar**
-- Search MCP directory for Google Calendar
+- Search connector directory for Google Calendar
 - Connect → authenticate with the client's Google account
 - Confirm access to the four sub-calendars
 
 **Gmail (forwarding address)**
-- Search MCP directory for Gmail
+- Search connector directory for Gmail
 - Connect → authenticate with the forwarding inbox account
 - This is the household inbox, not their personal Gmail
+
+**Google Drive**
+- Search connector directory for Google Drive
+- Connect → authenticate with the **same account as Gmail** (the forwarding inbox) — this is what
+  lets the assistant read attachments the Apps Script (Step 10a) has filed, and file WhatsApp/
+  Dispatch shares directly
+- Confirm access to `DRIVE_INVOICES_FOLDER` and `DRIVE_DOCUMENTS_FOLDER`
 
 ---
 
@@ -366,7 +409,8 @@ In Claude Desktop → Settings → MCP Servers, connect each verified package:
 Morning Scan is the scheduled agent that runs at 5am daily. It is generated per-client from a template — do not copy the demo instance.
 
 1. Open `skills/morning-scan/morning-scan.template.md` in this repo
-2. Fill every `[BRACKETED]` field using the client's completed variables.md and household.md
+2. Fill every `[BRACKETED]` field using the client's completed variables.md (parent names come from
+   the onboarding interview directly — see `skills/onboard-client/SKILL.md`)
 3. Remove all comment lines (lines starting with `#`)
 4. In Claude Desktop → **Scheduled** → **New scheduled task**
 5. Paste the filled contents as the task prompt
@@ -441,9 +485,10 @@ Walk through:
 - [ ] Renewal Procedures database pre-populated with document types relevant to this client
 - [ ] Documents database populated for all household members (via CSV import — never through Claude chat)
 - [ ] Gmail filter active and tested
+- [ ] Gmail-to-Drive Apps Script installed, trigger created, and verified filing a test attachment
 - [ ] Four Google Calendar sub-calendars created and shared
 - [ ] Claude project pointing to Google Drive folder
-- [ ] Three MCPs connected and authenticated
+- [ ] Four managed connectors connected and authenticated (Notion, Calendar, Gmail, Drive)
 - [ ] Scheduled task active and pre-approved
 - [ ] All three test runs passed
 - [ ] Client brief handed over

@@ -82,11 +82,43 @@ PARENT1_EMAIL=
 PARENT2_EMAIL=                          # (optional — skip if single parent)
 
 # ─── Google Drive filing ──────────────────────────────────────────────────────
-# Folder where parsed invoices, bills, and receipts are filed.
 # Use the Google Drive folder ID (from the folder URL: drive.google.com/drive/folders/[ID])
-# All attachments are named: YYYY-MM-DD [Vendor] [Type][ Amount].[ext]
+# Google access (Calendar/Gmail/Drive) is via Claude Desktop's managed connectors, connected with
+# the client's own account — no GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN or GCP project needed.
 
-DRIVE_INVOICES_FOLDER=                   # ⚠ REQUIRED for attachment filing
+DRIVE_INVOICES_FOLDER=                   # ⚠ REQUIRED — landing zone for ALL email attachments
+                                         # (invoices/bills AND documents alike — see routing note
+                                         # below), filed here by the client-owned Apps Script in
+                                         # tools/gmail-to-drive/. Named: YYYY-MM-DD [Vendor] [Type][ Amount].[ext]
+                                         # for bills that stay here; Apps-Script-tagged
+                                         # [<messageId>] <original filename> until the assistant
+                                         # processes each item.
+
+DRIVE_DOCUMENTS_FOLDER=                  # ⚠ REQUIRED — household documents (passports, permits, contracts).
+                                         # Identity/insurance/tenancy documents that arrive as email
+                                         # attachments land in DRIVE_INVOICES_FOLDER first (the Apps
+                                         # Script doesn't classify); the assistant copies them here
+                                         # during triage per context/document-vault-workflow.md Step 6.
+                                         # Named: [Document Type] — [Holder] — exp [YYYY-MM].[ext]
+
+GMAIL_TO_DRIVE_LABEL=WR-Filed             # Gmail label the Apps Script applies once an email's
+                                         # attachments are filed — must match FILED_LABEL_NAME in
+                                         # the client's tools/gmail-to-drive/Code.gs
+
+# ─── Document Vault ────────────────────────────────────────────────────────────
+# Where to store sensitive document numbers (passport numbers, IC, FIN, permit numbers).
+# notion   = store in Notion (default — convenient, searchable)
+# skip     = do not store document numbers anywhere
+# redacted = store first 3 + last 3 characters only, asterisks in between
+
+SENSITIVE_DOC_STORAGE=notion
+
+# ─── Currency ─────────────────────────────────────────────────────────────────
+# Home currency used as fallback when no currency can be extracted from the document
+# and the vendor's Billing Currency field is also blank.
+# Amounts are always stored in their original currency — never auto-converted.
+
+DEFAULT_CURRENCY=SGD                     # ISO 4217 code, e.g. SGD, USD, EUR, GBP, MYR, AUD
 
 # ─── Points tracking ──────────────────────────────────────────────────────────
 

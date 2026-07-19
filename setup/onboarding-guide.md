@@ -64,7 +64,7 @@ Open variables.md and complete:
 
 ## Step 4 — Populate Household Members and Schedule in Notion
 
-`household.md` is a universal query guide checked into the repo — do not copy or edit it. All household data lives in Notion.
+All household data lives in Notion — there is no household.md file to copy or fill in.
 
 With the client on the call, populate two databases directly in their Notion workspace:
 

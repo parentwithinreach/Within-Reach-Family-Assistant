@@ -1,5 +1,5 @@
 {
-  "_notes": "Three MCP servers. (1) Notion — npx, no install. (2) google-workspace — workspace-mcp Python package, covers Gmail/Calendar/Drive, credentials in .env. (3) gmail-attachment-reader — Node.js, reads attachment bytes that get_thread does not return, credentials in tools/gmail-attachment-reader/. Update both absolute paths below to match the repo location on this machine.",
+  "_notes": "One self-hosted MCP server: Notion (npx, no install). Google (Gmail/Calendar/Drive) is NOT self-hosted — each client connects their own Google account through Claude Desktop's managed connector directory (Settings → Connectors). No GCP project, no OAuth app, no refresh token to maintain. Email attachment bytes are handled by a client-owned Google Apps Script (tools/gmail-to-drive/) that files attachments to Drive on a schedule ahead of the assistant's daily scan; the assistant then reads the filed files via the managed Drive connector. See setup/changelog.md for the migration off the former self-hosted google-workspace and gmail-attachment-reader servers.",
   "mcpServers": {
     "notion": {
       "_verified": true,
@@ -8,18 +8,6 @@
       "env": {
         "NOTION_API_KEY": "${NOTION_API_KEY}"
       }
-    },
-    "google-workspace": {
-      "_verified": true,
-      "_path_note": "Update to absolute path of start-workspace-mcp.sh on this machine",
-      "command": "[REPO_PATH]/start-workspace-mcp.sh",
-      "args": []
-    },
-    "gmail-attachment-reader": {
-      "_verified": true,
-      "_path_note": "Update to absolute path of server.mjs on this machine",
-      "command": "node",
-      "args": ["[REPO_PATH]/tools/gmail-attachment-reader/server.mjs"]
     }
   }
 }

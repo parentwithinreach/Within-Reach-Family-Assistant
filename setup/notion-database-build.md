@@ -40,6 +40,8 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Column | Type | Options / Notes |
 |---|---|---|
 | Full Name | Title | |
+| Chinese Name | Text | Name in Chinese characters, if applicable — checked during member matching (self-resolution.md SR4) alongside Full Name |
+| Grade / Year | Text | e.g. "P3", "K2" — school grade or year, child-specific. Used for member inference on emails whose subject contains only a grade tag, not the child's name (e.g. "K2 Mango Class — Excursion Form") |
 | Role | Select | Parent, Child, Grandparent, Helper, Other |
 | Date of Birth | Date | |
 | Contact Number | Phone | |

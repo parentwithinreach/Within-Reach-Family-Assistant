@@ -1,0 +1,282 @@
+# Document Vault Workflow — Context & Instructions
+
+Handles any document shared by the client or arriving as an email attachment. Files it to Google Drive, creates or updates a row in the Documents database, and links related records. Also handles document queries ("when does X expire?", "find my passport details").
+
+---
+
+## Variables
+
+Read from variables.md before executing.
+
+| Variable | Description |
+|---|---|
+| DOCUMENTS_DATABASE | Notion database name — one row per document |
+| DOCUMENTS_DATABASE_URL | Collection URL for direct querying |
+| INSURANCE_DATABASE | Notion database name — insurance policies |
+| INSURANCE_DATABASE_URL | Collection URL |
+| MEMBERS_DATABASE_URL | For holder lookup and relation linking |
+| DRIVE_DOCUMENTS_FOLDER | Google Drive folder ID where documents are filed |
+| SENSITIVE_DOC_STORAGE | Where to store sensitive document numbers: `notion` (default), `skip`, or `redacted` |
+
+---
+
+## Mode detection
+
+| Trigger | Mode |
+|---|---|
+| Client shares an image, PDF, or file | Intake mode — run Steps 1–8 |
+| Email attachment classified as Document | Intake mode — run Steps 1–8, attachment already parsed |
+| Client asks about a document ("when does X expire", "find my Y") | Query mode — run Step 9 only |
+
+---
+
+## Intake mode
+
+### Step 1 — Parse
+
+Read all visible content before acting.
+
+- **Image, shared directly in chat (WhatsApp/Dispatch):** read every line of visible text,
+  including fine print, watermarks, and field labels — this is native multimodal reading of the
+  live conversation attachment, unaffected by anything below.
+- **Image, arrived as an email attachment** (handed off from `email-workflow.md` Step 2 — e.g. a
+  photo of a passport sent by email): do **not** attempt to read the image file itself — the
+  managed Drive connector cannot return content Claude can visually interpret from an image
+  (confirmed by direct testing). Instead, locate the `[<messageId>] <original filename> (OCR)`
+  Google Doc the Apps Script created alongside it (same folder, same search pattern as
+  `email-workflow.md` Step 1) and read *that* via `read_file_content`. If no `(OCR)` companion
+  exists, the conversion failed for this image — flag per the unclear-document case below rather
+  than guessing from the filename alone.
+- **PDF:** read the full document. For multi-page documents, read all pages.
+- **Pasted text:** read in full.
+
+If the document is too blurry or key fields are unreadable:
+`⚠ Document unclear — please reshare at higher resolution or paste the text.`
+
+If the input contains multiple distinct documents (e.g. a passport scan and a work permit in the same message), treat each as a separate item and process each independently through Steps 2–8.
+
+---
+
+### Step 2 — Classify document type
+
+Assign exactly one Document Type from the following list. Match to the select options in the Documents database — spelling must be exact.
+
+| Document Type | Signals |
+|---|---|
+| **Passport** | "Passport", travel document, biometric page, MRZ lines at bottom |
+| **IC/NRIC** | "Identity Card", "NRIC", pink/blue card, S/T/F/G prefix |
+| **Birth Certificate** | "Certificate of Birth", "Birth Certificate", registration number |
+| **Driving Licence** | "Driving Licence", "Driver's License", licence number, vehicle classes |
+| **Work Permit** | "Work Permit", "WP", MOM, S$450 levy signal |
+| **Employment Pass** | "Employment Pass", "EP", MOM, salary threshold |
+| **S Pass** | "S Pass", MOM, mid-skilled worker |
+| **Dependent Pass** | "Dependent's Pass", "DP", family member of EP/S Pass holder |
+| **LTVP** | "Long-Term Visit Pass", "LTVP" |
+| **FIN** | Foreign Identification Number card — standalone FIN document |
+| **Insurance Policy** | Policy schedule, certificate of insurance, coverage summary |
+| **Tenancy Agreement** | Rental contract, lease agreement, landlord/tenant signatures |
+| **Enrolment Letter** | School acceptance, enrolment confirmation, student ID letter |
+| **Service Contract** | Maintenance contract, service agreement, SLA document |
+| **Other** | Anything that doesn't match the above |
+
+If you cannot confidently classify: use **Other** and write the reason in Notes. Do not halt.
+
+---
+
+### Step 3 — Identify holder
+
+Match the document to a household member.
+
+1. Look for a name printed on the document. Query MEMBERS_DATABASE_URL to find the matching row.
+2. If the name matches exactly: use that member as Holder.
+3. If the name is ambiguous or not found:
+   - For passes/permits: the employer or agent name on the document may clarify (e.g. Work Permit typically belongs to the Helper).
+   - For shared documents (Tenancy Agreement, some Insurance Policies): link all relevant members.
+   - If still unclear: flag `⚠ Holder unclear — please confirm which household member this belongs to.` Create the row with Holder blank and Status = Needs Family Input.
+
+---
+
+### Step 4 — Extract fields
+
+Pull these fields from the document. Leave blank if genuinely absent — do not guess.
+
+| Field | What to extract | Notes |
+|---|---|---|
+| Document Name | Descriptive title | e.g. "Maria Santos — Work Permit", "Emma Lim — Passport" |
+| Document Type | From Step 2 | Exact string from the select list |
+| Holder | From Step 3 | Relation to Household Members |
+| Document Number | The ID/reference number on the document | See SENSITIVE_DOC_STORAGE rule below |
+| Country | Issuing country | e.g. "Singapore", "Philippines", "United Kingdom" |
+| Issue Date | Date the document was issued | ISO date YYYY-MM-DD |
+| Expiry Date | Date the document expires | ISO date YYYY-MM-DD — critical for Document Watch |
+| Notes | Any relevant context | e.g. "Renewed copy — supersedes previous entry", policy coverage notes |
+
+**SENSITIVE_DOC_STORAGE rule:**
+- `notion` (default): extract Document Number and store it in the Notion row.
+- `skip`: do not extract or store Document Number. Leave blank. Add to Notes: "Document number not stored per household preference."
+- `redacted`: extract Document Number, store only first 3 and last 3 characters with asterisks for the middle. e.g. `S••••123A` → store as `S**123A`.
+
+---
+
+### Step 5 — Duplicate check
+
+Query DOCUMENTS_DATABASE_URL for an existing row where:
+- Document Type matches, AND
+- Holder matches, AND
+- Country matches (where applicable)
+
+**No match:** proceed to Step 6 — create a new row.
+
+**Match found:**
+- If the new document has a later Issue Date or Expiry Date than the existing row: this is a **renewal**. Update the existing row (new Issue Date, new Expiry Date, new Document Number if changed, Status → Valid). Do not create a duplicate. Add to Notes: "Updated [date] — renewal."
+- If dates are the same or earlier: true duplicate. Skip. Flag: `⚠ Duplicate: [Document Type] for [Holder] already on file. No changes made.`
+
+---
+
+### Step 6 — File to Google Drive
+
+1. Name the file using this format:
+   `[Document Type] — [Holder first name] — exp [YYYY-MM].[ext]`
+   - If no expiry date: `[Document Type] — [Holder first name] — issued [YYYY-MM].[ext]`
+   - If neither: `[Document Type] — [Holder first name] — [today YYYY-MM-DD].[ext]`
+   - Extension: preserve original (.pdf, .jpg, .png)
+   - Examples:
+     - `Work Permit — Maria — exp 2027-03.pdf`
+     - `Passport — Emma — exp 2031-08.jpg`
+     - `Tenancy Agreement — Poh Family — issued 2025-01.pdf`
+
+2. Get the file into `DRIVE_DOCUMENTS_FOLDER` — the mechanism depends on where it came from:
+
+   **Shared directly in chat (WhatsApp/Dispatch), no Apps Script involved:**
+   Upload via the managed Drive connector (`create_file`):
+   - `title`: formatted name from Step 1 above
+   - `contentMimeType`: match original (application/pdf, image/jpeg, image/png)
+   - `base64Content`: the binary Claude already has from the shared message (or `textContent` if
+     it arrived as text) — no download URL needed
+   - `parentId`: DRIVE_DOCUMENTS_FOLDER
+   - `disableConversionToGoogleType: true`
+   - If neither an attachment nor a fetchable URL is available: flag
+     `⚠ Could not file [filename] to Drive — please reshare the file directly in this chat.`
+   - **Verify the upload landed intact:** compare the returned `fileSize` against the known size of
+     the original content Claude received. A mismatch means the Drive copy may be corrupted or
+     truncated — this does **not** affect the document's extracted fields already recorded in Steps
+     2–4 (Claude already read the document directly from the chat before any Drive upload); it only
+     means the *permanent record* in Drive may be unreliable. On mismatch, log
+     `⚠ Drive copy of [filename] may be incomplete (expected [N] bytes, got [M]) — fields already
+     recorded; reshare in chat if a reliable Drive copy is needed.` Do not block or delay writing
+     the Notion row over this — proceed to Step 7 regardless.
+
+   **Arrived as an email attachment (Document type, handed off from `email-workflow.md` Step 2):**
+   The file already exists — the client-owned Apps Script (`tools/gmail-to-drive/`) filed it to
+   `DRIVE_INVOICES_FOLDER` (the landing zone for *all* email attachments, invoices and documents
+   alike) before this workflow ever saw it. Give it a proper home in Documents:
+   - Copy the **original document file** into `DRIVE_DOCUMENTS_FOLDER` via the managed Drive
+     connector (`copy_file`), using the formatted name from Step 1 as the copy's title. If the
+     source was an image, copy the original image — **not** its `(OCR)` companion Doc from Step 1;
+     that Doc was a parsing aid for Claude to read the content and is not the record a human should
+     be linked to. (`copy_file` operates entirely within Drive — it does not re-transmit content
+     through a tool parameter, so it is not subject to the same size-verification concern as
+     `create_file` above; confirmed reliable by direct testing.)
+   - *Known limitation:* the managed Drive connector's confirmed tool set has no verified
+     delete/move operation, so the original (and, for images, its OCR companion) stays in the
+     invoices landing zone as a duplicate after copying. This is harmless (the Documents-DB row
+     correctly points at the Documents-folder copy) but not tidy — revisit once a delete tool is
+     confirmed, and until then an operator can periodically clear stray document-type files out of
+     `DRIVE_INVOICES_FOLDER` by hand if it matters to a given client.
+
+3. Save the resulting Google Drive URL for Step 7.
+
+---
+
+### Step 7 — Write Notion row
+
+**If creating a new row** — create in DOCUMENTS_DATABASE:
+
+| Notion Property | Type | Value |
+|---|---|---|
+| Document Name | Title | From Step 4 |
+| Document Type | Select | From Step 2 — exact string |
+| Holder | Relation | From Step 3 — link to Household Members row |
+| Document Number | Text | From Step 4 — apply SENSITIVE_DOC_STORAGE rule |
+| Country | Text | From Step 4 |
+| Issue Date | Date | From Step 4 — YYYY-MM-DD |
+| Expiry Date | Date | From Step 4 — YYYY-MM-DD |
+| Status | Select | `Valid` if document is current; `Expired` if expiry date is in the past |
+| Google Drive Link | URL | From Step 6 |
+| Notes | Text | From Step 4 |
+
+**If updating an existing row** — update only: Issue Date, Expiry Date, Document Number (if changed), Google Drive Link (replace with new file), Status, Notes (append renewal note). Do not overwrite fields that haven't changed.
+
+**Insurance Policy cross-link:**
+If Document Type = Insurance Policy:
+
+1. **Resolve the Insurer as a Vendor first.** Read `context/vendor-lookup.md` and run Steps V1–V2 against the insurer name extracted from the document, treating it the same as any other vendor:
+   - Exact match: use the canonical Vendor row.
+   - No match: run Step V4 (new vendor protocol) to create one — Category = Insurance. Do not leave the Insurer relation pointing at nothing.
+   - This reuses the existing vendor matching/creation logic rather than duplicating it — an insurer is a vendor like any other.
+
+2. Query INSURANCE_DATABASE_URL for a row where Policy Name or Insurer (now resolved to the canonical Vendor from step 1) matches.
+
+3. **If found:** link the Documents row to that Insurance Policies row via the `Insurance Policy Link` relation. Update the existing row's Policy Document relation to point back at this Documents row if it doesn't already.
+
+4. **If not found: create the Insurance Policies row** — do not just flag it. Extract what's stated in the document (leave blank if not present, never guess):
+
+   | Insurance Policies Property | Value |
+   |---|---|
+   | Policy Name | From the document, e.g. "AIA HealthShield Gold Max — [Holder name]" |
+   | Coverage Type | If inferable from document content (Health, Life, Travel, Home, Motor, Personal Accident, Critical Illness, Helper, Other) — else leave blank |
+   | Status | `Active` |
+   | Insured | From Step 3 — Holder |
+   | Insurer | The resolved Vendor from step 1 |
+   | Policy Number | If stated |
+   | Policy Start | If stated |
+   | Renewal Date | If stated |
+   | Annual Premium | If stated |
+   | Coverage Amount | If stated |
+   | Policy Document | Relation back to this Documents row |
+
+   Link the Documents row to this new Insurance Policies row via `Insurance Policy Link`.
+
+5. **If genuinely insufficient information to create a meaningful row** (e.g. can't determine even a Policy Name or Insurer): fall back to flagging — `⚠ Not enough information to create an Insurance Policies row — [what's missing]. File the document and add the policy manually.` This should be rare now that step 1 resolves the insurer independently of the policy row itself.
+
+**Calendar Event IDs field:** leave blank — Document Watch (member-expiry.md) creates the expiry alerts automatically on the next 5am scan once the Expiry Date is set.
+
+---
+
+### Step 8 — Confirm
+
+One line per document processed:
+
+`Filed: [Document Type] | [Holder] | Expires [date or "no expiry"] | [Drive filed / Drive upload failed] | Notion [created / updated]`
+
+Flag any issues on a separate line:
+`⚠ [Issue]`
+
+---
+
+## Query mode
+
+### Step 9 — Answer document queries
+
+Triggered when the client asks about a document rather than sharing one.
+
+1. Parse the query to identify: what document type, which household member, what information they want (expiry date, document number, Drive link, renewal status).
+2. Query DOCUMENTS_DATABASE_URL with appropriate filters (Document Type, Holder name).
+3. Return the answer directly in one or two lines. Include the Notion page URL for the row if the client may want to open it.
+
+Examples:
+- "When does Maria's work permit expire?" → query for Work Permit + Maria → return expiry date + days remaining + link
+- "Find Emma's passport" → query for Passport + Emma → return Document Number (per SENSITIVE_DOC_STORAGE), expiry date, Drive link
+- "What documents are expiring soon?" → query for Status = Valid, Expiry Date within 90 days, sorted by date → list all matches
+
+If no matching row is found: `No [Document Type] on file for [Member]. Share the document and I'll file it.`
+
+---
+
+## Edge cases
+
+- **Document with no expiry** (e.g. Birth Certificate, some contracts): leave Expiry Date blank. Status = Valid. Document Watch will ignore it.
+- **Expired document shared** (client filing an old document for records): set Status = Expired. Still file to Drive and create the Notion row.
+- **Document in a foreign language**: extract what you can read, flag fields that couldn't be parsed: `⚠ [Field] could not be extracted — document appears to be in [language]. Please fill in manually.`
+- **Multiple documents in one PDF** (e.g. a combined policy schedule with multiple members): split into one Notion row per document/member. File the PDF once to Drive, link the same Drive URL on all rows.
+- **Tenancy Agreement or Service Contract**: no Holder in the traditional sense — link to both parents as joint holders. Expiry Date = lease/contract end date.

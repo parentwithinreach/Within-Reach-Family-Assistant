@@ -36,15 +36,34 @@ const SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"];
 // ---------------------------------------------------------------------------
 
 function loadOAuth2Client() {
+  // ── Remote path: credentials from environment variables ──────────────────
+  // When GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REFRESH_TOKEN are all
+  // set, build the client from env vars — no files on disk. Use this for remote
+  // deploys where the interactive auth-setup.mjs flow can't run. The refresh
+  // token is minted once locally, then supplied via the MCP server's env block.
+  const envClientId = process.env.GOOGLE_CLIENT_ID;
+  const envClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const envRefreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+
+  if (envClientId && envClientSecret && envRefreshToken) {
+    const oAuth2Client = new google.auth.OAuth2(envClientId, envClientSecret);
+    oAuth2Client.setCredentials({ refresh_token: envRefreshToken });
+    // No token.json to persist to — googleapis refreshes the access token in
+    // memory from the refresh token on each request as needed.
+    return oAuth2Client;
+  }
+
+  // ── Local path: credentials from files ───────────────────────────────────
   if (!existsSync(CREDENTIALS_PATH)) {
     throw new Error(
-      `credentials.json not found at ${CREDENTIALS_PATH}. ` +
-        "Download it from Google Cloud Console and place it here, then run: node auth-setup.mjs"
+      `No env credentials (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REFRESH_TOKEN) ` +
+        `and credentials.json not found at ${CREDENTIALS_PATH}. ` +
+        "Either set the env vars, or download credentials.json from Google Cloud Console and run: node auth-setup.mjs"
     );
   }
   if (!existsSync(TOKEN_PATH)) {
     throw new Error(
-      `token.json not found at ${TOKEN_PATH}. ` +
+      `No env credentials set and token.json not found at ${TOKEN_PATH}. ` +
         "Run: node auth-setup.mjs  to complete the one-time authorization."
     );
   }
@@ -164,11 +183,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (name === "health_check") {
     try {
       loadOAuth2Client(); // throws if credentials/token missing
+      const source =
+        process.env.GOOGLE_CLIENT_ID &&
+        process.env.GOOGLE_CLIENT_SECRET &&
+        process.env.GOOGLE_REFRESH_TOKEN
+          ? "environment variables"
+          : "credentials.json + token.json";
       return {
         content: [
           {
             type: "text",
-            text: "Gmail attachment reader is healthy. OAuth credentials loaded.",
+            text: `Gmail attachment reader is healthy. OAuth credentials loaded from ${source}.`,
           },
         ],
       };

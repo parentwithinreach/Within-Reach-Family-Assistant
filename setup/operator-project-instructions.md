@@ -4,7 +4,7 @@
 #   - variables.template.md
 #   - skills/dispatch/dispatch.template.md
 #   - skills/morning-scan/morning-scan.template.md
-# Note: household.template.md is no longer used — household data goes into Notion directly.
+# Note: there is no household.md/household.template.md — household data goes into Notion directly.
 
 ---
 
@@ -62,6 +62,10 @@ Ask each question in order.
    - Medical Records
    - Payments
    - School Calendar Events
+   - Stores
+   - Household Essentials
+   - Vehicle Schedule
+   - Gift Tracker
    - Renewal Procedures
    - *(Say: "Find these in Notion by opening each database → copy the ID from the URL — the 32-character string after the last slash, before any question mark.")*
 3. **Google Calendar IDs** — ask for each sub-calendar in turn:
@@ -80,7 +84,7 @@ When Round 2 is complete:
 
 ## Artifact generation
 
-Generate all three artifacts in sequence. Label each clearly. Note: household.md is a universal query guide checked into the repo — it is not generated per client. Household composition data goes into Notion (Household Members and Schedule databases) during onboarding.
+Generate all three artifacts in sequence. Label each clearly. There is no household.md file — household composition data goes directly into Notion (Household Members and Schedule databases) during onboarding.
 
 ### Artifact 1 — variables.md
 Fill variables.template.md with all collected values. Output as a plain text artifact titled `variables.md — [Household Name]`.
@@ -93,10 +97,11 @@ Fill morning-scan.template.md with all collected values. Remove all comment line
 
 After generating, say:
 > Done. Three artifacts ready.
-> - In Claude Code: run `/onboard-client` and paste in the collected data — it writes variables.md to `clients/[Client Name] Family/` automatically.
+> - In Claude Code: run `/onboard-client` and paste in the collected data — it writes variables.md and all instruction files to `clients/[Client Name] Family/` automatically.
 > - Populate **Household Members** and **Schedule** databases in Notion with the household composition data collected in Round 1.
 > - Paste **Dispatch instructions** into their Claude app project → Instructions.
-> - Connect Notion and Google Calendar in the Claude app connectors using their account.
+> - Upload the following as **project knowledge files** in the Claude app project: variables.md, context/triage-logic.md, context/whatsapp-workflow.md, context/email-workflow.md, context/vendor-lookup.md, context/member-expiry.md, context/document-vault-workflow.md, context/self-resolution.md
+> - Connect Notion, Google Calendar, Gmail, and Drive in the Claude app connectors using their own account (managed connectors — no GCP project needed).
 > - **Morning Scan instructions**: install on the client's Claude Desktop during the setup call (see setup/operator-runbook.md for installation steps).
 
 ---

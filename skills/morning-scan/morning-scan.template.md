@@ -2,22 +2,26 @@
 # Within Reach Family Assistant — Operator Reference
 #
 # HOW TO USE:
-# 1. Fill in all [BRACKETED] fields from the client's completed variables.md and household.md
+# 1. Fill in all [BRACKETED] fields from the client's completed variables.md
 # 2. Remove all comment lines (lines starting with #) before installing on the client's machine
 # 3. Install as a scheduled task via: scheduled-tasks MCP → create_scheduled_task
 #    or follow the setup steps in setup/operator-runbook.md
 #
 # VARIABLE SOURCES:
-# - [DASHBOARD_NAME], [DASHBOARD_PAGE_ID], [*_ID], [CALENDAR_*], [PARENT*_EMAIL],
+# - [DASHBOARD_NAME], [DASHBOARD_PAGE_ID], [*_DATABASE_URL], [CALENDAR_*], [PARENT*_EMAIL],
 #   [EMAIL_FORWARDING_ADDRESS] → from variables.md
-# - [PARENT1_NAME], [PARENT2_NAME], [CHILD*_NAME], [HELPER_NAME], [GRANDPARENT*] → from household.md
+# - [PARENT1_NAME], [PARENT2_NAME] → from the onboarding interview (generation-time only —
+#   these two rarely change; household composition beyond this is read live from Notion, not
+#   filled in here — see "Member colours" below)
 #
 # DATA RULE: Only enter information the client has confirmed. Do not invent IDs or emails.
 # Wrong IDs cause silent misrouting; wrong emails send family data to the wrong inbox.
+# Notion data sources use collection:// URLs, not bare database IDs — confirmed by direct
+# testing that a bare ID fails validation against the query tool ("Invalid data source URL").
 
 ---
 name: Morning Scan
-description: Reads the household's Gmail forwarding inbox, classifies each unread email, writes correctly to the Notion catalogue (9 databases) and Google Calendar (4 sub-calendars), reconciles GIRO charges from credit card or bank statements against pending bills, runs a document expiry pass, and produces a daily Family Briefing digest. Designed for the [DASHBOARD_NAME] workspace.
+description: Reads the household's Gmail forwarding inbox, classifies each unread email, writes correctly to the Notion catalogue (14 databases) and Google Calendar (4 sub-calendars), reconciles GIRO charges from credit card or bank statements against pending bills, runs a document expiry pass, and produces a daily Family Briefing digest. Designed for the [DASHBOARD_NAME] workspace.
 ---
 
 # Morning Scan
@@ -39,17 +43,25 @@ You write data accurately. You never invent values. When uncertain, you flag for
 
 ### Notion data sources
 
-| DB | data_source_id |
+Matches `variables.template.md`'s field names exactly — these are `collection://...` URLs, not bare
+database IDs (confirmed: a bare ID fails validation when passed to the Notion query tool).
+
+| DB | data_source_url |
 |---|---|
-| Members | [MEMBERS_DATABASE_ID] |
-| Vendor DB | [VENDOR_DATABASE_ID] |
-| Documents | [DOCUMENTS_DATABASE_ID] |
-| Insurance Policies | [INSURANCE_POLICIES_ID] |
-| School Calendar Events | [SCHOOL_CALENDAR_ID] |
-| Schedule | [SCHEDULE_DATABASE_ID] |
-| Medical Records | [MEDICAL_RECORDS_ID] |
-| Household Tracker | [HOUSEHOLD_TRACKER_ID] |
-| Payments | [PAYMENTS_DATABASE_ID] |
+| Members | [MEMBERS_DATABASE_URL] |
+| Vendor DB | [VENDOR_DATABASE_URL] |
+| Documents | [DOCUMENTS_DATABASE_URL] |
+| Insurance Policies | [INSURANCE_DATABASE_URL] |
+| School Calendar Events | [SCHOOL_CALENDAR_DATABASE_URL] |
+| Schedule | [SCHEDULE_DATABASE_URL] |
+| Medical Records | [MEDICAL_DATABASE_URL] |
+| Household Tracker | [NOTION_DATABASE_URL] |
+| Payments | [PAYMENTS_DATABASE_URL] |
+| Stores | [STORES_DATABASE_URL] |
+| Household Essentials | [HOUSEHOLD_ESSENTIALS_DATABASE_URL] |
+| Vehicle Schedule | [VEHICLE_SCHEDULE_DATABASE_URL] |
+| Gift Tracker | [GIFT_TRACKER_DATABASE_URL] |
+| Renewal Procedures | [RENEWAL_PROCEDURES_DATABASE_URL] |
 
 ### Dashboard page
 
@@ -72,20 +84,32 @@ You write data accurately. You never invent values. When uncertain, you flag for
 - Document expiry alerts: **[DOC_RENEWAL_LEAD_DAYS] days**, **[ID_EXPIRY_REMINDER_DAYS] days**, **2 days** before expiry
 
 ### Member colours (Google Calendar event colorId)
-# Copy from household.md. List every household member and assign a colorId (1–11).
-# Suggested defaults: Parent 1 = 9 (Blueberry), Parent 2 = 1 (Lavender),
-# Child 1 = 4 (Flamingo), Child 2 = 6 (Tangerine), Helper = 5 (Banana),
-# Grandparents = 2 (Sage). Adjust to client preference.
 
-| Member name | Colour | colorId |
-|---|---|---|
-| [PARENT1_NAME] | Blueberry | 9 |
-| [PARENT2_NAME] | Lavender | 1 |
-| [CHILD1_NAME] | Flamingo | 4 |
-| [CHILD2_NAME] | Tangerine | 6 |
-| [GRANDPARENT1_NAME] | Sage | 2 |
-| [GRANDPARENT2_NAME] | Sage | 2 |
-| [HELPER_NAME] | Banana | 5 |
+Household Members has a `Color` select field (Lavender, Sage, Grape, Flamingo, Banana, Tangerine,
+Peacock, Graphite, Blueberry, Basil, Tomato) set once during onboarding. **Do not hardcode a
+per-member table here** — a fixed table goes stale the moment a member is added, renamed, or has
+their color reassigned in Notion, with no mechanism to catch the drift. Instead, whenever an
+event needs a member's calendar color: query [MEMBERS_DATABASE_URL] live for that member's `Full
+Name` and `Color`, then map the Color name to its Google Calendar colorId using the table below
+(this mapping is fixed by Google Calendar itself, not per-client, so it's safe to keep as a
+constant):
+
+| Notion Color | colorId |
+|---|---|
+| Lavender | 1 |
+| Sage | 2 |
+| Grape | 3 |
+| Flamingo | 4 |
+| Banana | 5 |
+| Tangerine | 6 |
+| Peacock | 7 |
+| Graphite | 8 |
+| Blueberry | 9 |
+| Basil | 10 |
+| Tomato | 11 |
+
+If a member has no Color set in Notion, omit `colorId` from the event (Google Calendar falls back
+to the calendar's default color) rather than guessing one.
 
 ---
 
@@ -93,16 +117,40 @@ You write data accurately. You never invent values. When uncertain, you flag for
 
 ### Step 1 — Inbox scan
 
-Use Gmail MCP to fetch all unread emails in the inbox. Query: `is:unread`. For each message:
+**This is Phase 2 of a two-phase pipeline.** A client-owned Google Apps Script
+(`tools/gmail-to-drive/`, runs inside the client's own Google account — no GCP project, no
+self-hosted server) is Phase 1: on its own 30-minute schedule, it files every email attachment to
+`DRIVE_INVOICES_FOLDER` and tags each filed file's name with the source Gmail message ID. This
+scan runs at 5am, well after the day's first Phase-1 pass, so filed attachments are normally
+already present in Drive by the time this step looks for them. See `context/email-workflow.md`
+for the full architecture note.
 
-1. Call `get_thread` to retrieve sender, subject, date, body, and the parts tree.
-2. **Scan the parts tree for attachments.** For each part where `body.attachmentId` is set:
-   - Check the `mimeType` first:
-     - If `mimeType` starts with `image/` (JPEG, PNG, WebP, GIF, etc.): **skip this attachment entirely**. Do not call `get_gmail_attachment`. Fall back to the email body for all data extraction. Log: `image_attachment_skipped: [filename]`.
-     - If `mimeType` is `application/pdf` or `text/*`: call `get_gmail_attachment` with `messageId`, `attachmentId`, `mimeType`, and `filename`. Read the returned text directly from the tool result — do not write scripts or subprocesses to parse it. Store the text for Step 4.
-     - Any other mimeType: skip and fall back to email body.
-   - If `get_gmail_attachment` returns an error or empty content: note the failure, continue with email body as fallback.
-   - **Never write a bash script, python script, or any subprocess to process attachment data.** If you cannot read the content directly from the tool result, treat it as unreadable and fall back to the email body.
+Use the managed Gmail connector to fetch all unread emails in the inbox. Query: `is:unread`. For
+each message:
+
+1. Call `get_thread` to retrieve sender, subject, date, body, and the message ID.
+2. **If the message has one or more attachments:**
+   - Search `DRIVE_INVOICES_FOLDER` via the managed Drive connector (`search_files`), scoped to
+     the folder and matching the message ID tag in the filename:
+     `parentId = 'DRIVE_INVOICES_FOLDER' and title contains '[<messageId>]'`
+   - **PDF found:** read it with `read_file_content` (managed Drive connector) — returns extracted
+     text directly. Store for Step 4.
+   - **Image found (JPEG, PNG, WebP, GIF, etc.):** do **not** attempt to read the image file
+     itself — the managed Drive connector cannot return content Claude can visually interpret from
+     an image (confirmed by direct testing). The same search will also surface a second file the
+     Apps Script created alongside it: `[<messageId>] <original filename> (OCR)`, a Google Doc
+     containing Drive's OCR'd text (see `tools/gmail-to-drive/Code.gs`). Read *that* file with
+     `read_file_content` instead and treat it as the primary data source for Step 4, exactly as a
+     PDF. Store the original image's file reference (not its content) for Step 6 filing.
+     - **No "(OCR)" companion found:** the OCR conversion may have failed for this image while the
+       original still filed successfully. Fall back to email body text — treat the same as any
+       other unreadable attachment, do not flag as an error.
+   - **Neither the original nor (for images) its OCR companion found at all:** the Apps Script
+     hasn't filed it yet — expected occasionally, not an error. Leave this email unread and skip it
+     for this run; it will have a filed attachment by the next scheduled Phase-1 pass or the next
+     day's scan. Log (operator log only, not a client flag): `attachment_pending: messageId=[id]`.
+   - **Never write a bash script, python script, or any subprocess to process attachment data.**
+     Read content directly from the tool result.
 3. Process messages in chronological order (oldest first).
 
 If no unread: skip to Step 8 (document expiry pass) and Step 9 (digest).
@@ -121,10 +169,13 @@ Assign exactly one Type per email:
 | **Form/Admin** | Permission slip, registration deadline, form to submit, CCA registration |
 | **Schedule Change** | Class cancellation, time change, venue change, "rescheduled to" |
 | **Statement** | Multi-line bank or credit card statement listing transactions |
+| **Document** | Permit renewal letter with attached document, insurance policy schedule, tenancy agreement, enrolment letter, signed contract — any email whose primary purpose is delivering a document to file |
 | **Junk** | Marketing, newsletters, promotional offers, no action needed |
 | **Unknown** | Cannot classify confidently — flag for human review |
 
 Use subject line as primary signal; fall back to body. If multiple types appear in one email, treat each as a separate item.
+
+**Document vs Renewal:** an expiry notice with no attached document is Renewal (handled by Document Watch). An email delivering a new or renewed document as an attachment is Document — route to document vault, not Tracker.
 
 ---
 
@@ -136,7 +187,10 @@ Query Vendor DB: find row where `Vendor Name` or any line in `Aliases` matches t
 - **Partial match (close but unsure)**: write Tracker row with `Status = Needs Family Input` and `Question for Family = "Did you mean [Vendor Name]? Reply yes or correct."`
 - **No match**: write Tracker row with `Status = Needs Family Input`, `Vendor` left empty, and `Question for Family = "New vendor [extracted name]. Add to Vendor DB?"`
 
-Skip vendor lookup for `Form/Admin`, `Schedule Change`, `Statement`, `Junk`, `Unknown`.
+Skip vendor lookup for `Document`, `Form/Admin`, `Schedule Change`, `Statement`, `Junk`, `Unknown`.
+
+**For `Document` type — route to Document Vault:**
+Skip Steps 4–7 of the main pipeline. Instead, execute `context/document-vault-workflow.md` Steps 1–8 against the email content and attachment. The document vault workflow handles its own Drive filing and Notion row creation in the Documents database (not Household Tracker). Return here for Step 12 (mark as read) after the vault workflow completes.
 
 ---
 
@@ -157,7 +211,7 @@ Fields to extract:
 - **Payment Link**
 - **Action Required** (anything non-payment the family must do)
 
-For image attachments: these are skipped at Step 1 — use the email body, which typically contains the same transaction details as HTML text.
+For image attachments: use the OCR'd companion Doc's text returned in Step 1 (not the image itself). Treat as primary source — the email body may be blank when the invoice exists only as an image.
 
 ---
 
@@ -171,7 +225,7 @@ Assign `Member` relation based on these rules:
 | Subject contains a child's name or school grade tag (e.g. "P3", "K2 Mango") | That child |
 | Item is a shared utility/subscription (SP Group, StarHub, Netflix, Spotify, HDB, etc.) | [PARENT1_NAME] + [PARENT2_NAME] |
 | Item is a child's school fee / activity fee | That child |
-| Item is a helper-related item (salary, levy, work permit, helper insurance, agency) | [HELPER_NAME] |
+| Item is a helper-related item (salary, levy, work permit, helper insurance, agency) | The member(s) with Role = Helper in [MEMBERS_DATABASE_URL] — query live rather than assume a single fixed name, since a household can have more than one helper or change helpers over time |
 | Item is medical and clearly for one member | That member |
 | Genuinely unidentifiable | Leave empty + flag |
 
@@ -182,9 +236,34 @@ When unsure, pick the safer wider scope (both parents) and add to `Notes`: "Memb
 ### Step 6 — Save email as PDF and write Tracker row
 
 1. **Source file** (best-effort — do not block on this step):
-   - If a Google Drive MCP is available: save the email as a PDF to `/[CLIENT_WORKSPACE_FOLDER]/[YYYY]/[MM]/` using the filename pattern `[YYYY-MM-DD] [Vendor or sender] - [subject snippet].pdf`. Store the Drive URL for the Tracker row.
-   - If no Drive MCP is available: skip this sub-step. Leave `Source File` blank on the Tracker row. Paste a 3-line plain-text summary of the email (sender, subject, date) into `Notes` instead. Log to operator log: `drive_unavailable: source file not saved for [sender] [date]`.
-   - Never let a Drive failure stop the Tracker row from being written.
+
+   File in this priority order:
+
+   **Priority 1 — Actual attachment (PDF or image):** If an attachment was found and read in Step
+   1, it is already sitting in `DRIVE_INVOICES_FOLDER` (filed there by the Apps Script) — no
+   re-upload needed. Get its Drive URL via the managed Drive connector (`get_file_metadata`) and
+   store it for the Tracker row:
+   - **PDF:** use the PDF file's ID.
+   - **Image:** use the *original image's* file ID, not the `(OCR)` companion Doc — Source File is
+     for a human opening it later to see the actual bill; the OCR Doc is a parsing aid Claude read
+     internally in Step 1, not the record to link.
+
+   The canonical name `[YYYY-MM-DD] [Vendor canonical name] [Type][ Amount if present].[original
+   extension]` is used for the Tracker row's title/description; the Drive file itself keeps the
+   Apps Script's `[<messageId>] <original filename>` naming (the managed Drive connector has no
+   confirmed rename tool).
+
+   **Priority 2 — HTML email export (no attachment, or attachment not yet filed):** Generate a
+   clean HTML export of the email (sender, date, subject, full body) and upload it via the managed
+   Drive connector (`create_file`):
+   - `title`: `[YYYY-MM-DD] [Vendor or sender] - [subject snippet].html`
+   - `parentId`: DRIVE_INVOICES_FOLDER
+   - `textContent`: the HTML export; `contentMimeType`: text/html
+   - Store the returned Drive URL for the Tracker row.
+
+   **Priority 3 — Drive unavailable:** Leave `Source File` blank. Paste a 3-line summary (sender, subject, date) into `Notes`. Log: `drive_unavailable: source file not saved for [sender] [date]`.
+
+   Never let a Drive failure stop the Tracker row from being written.
 
 2. Write a new row to Household Tracker with:
 
@@ -256,7 +335,7 @@ For all others:
    - Notion Tracker row URL (link back so family can act from the calendar)
 5. Reminders: **[FIRST_REMINDER_DAYS] days before**, **[SECOND_REMINDER_DAYS] days before**
 6. Set event `colorId` to the Member's colour (from config). If multi-member (e.g. shared utility), use the **paying parent's** colour or leave default.
-7. Save the calendar event ID into the Tracker row's `Calendar Event ID` field.
+7. Save the calendar event ID into the Tracker row's `Calendar Event ID` field. Write today's date to `Last Synced` on the same row.
 
 ---
 
@@ -386,7 +465,8 @@ For each email successfully processed: mark as read in Gmail. For emails that er
 
 ## Error handling
 
-- **`get_gmail_attachment` error**: log the failure, continue with email body as fallback — never stop processing an email just because its attachment failed
+- **Attachment not yet filed by the Apps Script** (Drive search in Step 1 finds no match): not an error — leave the email unread, skip it this run, log `attachment_pending` (see Step 1). It will be caught on a later Phase-1 pass or the next day's scan.
+- **Filed attachment found but unreadable** (`read_file_content` errors or returns empty): log the failure, continue with email body as fallback — never stop processing an email just because its attachment failed
 - **Notion API error on a row**: skip that row, continue with others, log to operator log
 - **Calendar API error**: write Tracker row anyway, leave `Calendar Event ID` blank, log to operator log
 - **Drive API error saving PDF**: write Tracker row with `Source File` blank, paste full email body into `Notes`, log to operator log
@@ -418,6 +498,7 @@ Examples:
 - `2026-05-07T05:14:33Z [[DASHBOARD_NAME]] new_vendor: "Sky Trampoline Park" not in Vendor DB. Suggested category: Enrichment.`
 - `2026-05-07T05:15:01Z [[DASHBOARD_NAME]] unmatched_statement_charge: "FAIRPRICE FINEST" $87.50 on 2026-05-04. No Tracker match.`
 - `2026-05-07T05:16:22Z [[DASHBOARD_NAME]] api_error: Notion 500 on Tracker row create for SP Group. Retried 3x. Skipped.`
-- `2026-05-07T05:17:10Z [[DASHBOARD_NAME]] attachment_error: messageId=18f3a2b1c4d5 attachmentId=ANGjdJ8x — get_gmail_attachment returned "Error fetching attachment". Fell back to email body.`
+- `2026-05-07T05:17:10Z [[DASHBOARD_NAME]] attachment_pending: messageId=18f3a2b1c4d5 — no Drive file found in DRIVE_INVOICES_FOLDER matching this message ID. Apps Script likely hasn't run yet. Skipped this run, will retry next scan.`
+- `2026-05-07T05:18:44Z [[DASHBOARD_NAME]] attachment_unreadable: messageId=18f3a2b1c4d5 — filed Drive file found but read_file_content returned an error. Fell back to email body.`
 
 (Operator log structure to be built in Nikki's operator Notion separately. For now, prepend operator log entries to the bottom of the digest email so they're visible.)

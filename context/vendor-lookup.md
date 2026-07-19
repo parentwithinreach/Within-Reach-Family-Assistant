@@ -24,11 +24,17 @@ Search for a row where:
 
 ---
 
+## Step V1.5 — Self-resolution before surfacing any question
+
+Before applying any match result that would require client input, run context/self-resolution.md (SR1–SR5). Check Household Tracker, Payments, and Members databases for context that may resolve the ambiguity without asking. Only proceed to ask the client if the sweep does not resolve it.
+
+---
+
 ## Step V2 — Apply match result
 
 **Exact match found:**
 - Use the canonical Vendor Name from the table (overwrite whatever was extracted)
-- Auto-fill from the table: UEN / PayNow, Payment Link, Typical Amount, Preferred Payment Card
+- Auto-fill from the table: UEN/PayNow, Payment Link, Typical Amount, Billing Currency, Preferred Payment Card
 - Do not re-extract these fields from the invoice — the table is the source of truth
 - Proceed to amount check (Step V3)
 
@@ -44,17 +50,21 @@ Search for a row where:
 
 ---
 
-## Step V3 — Amount sanity check
+## Step V3 — Currency and amount sanity check
 
-Only runs if Typical Amount is set in the Vendors database.
+Only runs if Billing Currency or Typical Amount is set in the Vendors database. Skip entirely if both are blank.
 
-Compare extracted amount against Typical Amount:
+**Currency check first:**
+- **Currency mismatch** — extracted currency differs from Billing Currency on the vendor record → flag before logging:
+  `⚠ Currency mismatch: invoice shows [extracted currency], [Vendor Name] typically bills in [Billing Currency]. Confirm before proceeding.`
+  Wait for client confirmation. Do not log until resolved.
+- **Currency matches, or Billing Currency is blank** → proceed to amount check.
+
+**Then amount check** (only if Typical Amount is set):
 - **Any deviation** → log the entry AND flag:
-  `⚠ Amount deviation: invoice shows [extracted amount], typical amount on file is [typical amount] for [Vendor Name]. Verify before paying.`
+  `⚠ Amount deviation: invoice shows [extracted amount] [currency], typical amount on file is [typical amount] [Billing Currency] for [Vendor Name]. Verify before paying.`
 - Update Typical Amount in the Vendors database only if the client explicitly confirms the new amount is correct.
 - **No deviation** → proceed silently.
-
-If Typical Amount is blank in the Vendors database: skip this check.
 
 ---
 
@@ -68,6 +78,7 @@ Ask the client to provide:
 - UEN / PayNow (if known)
 - Payment Link (if known)
 - Typical Amount (if known)
+- Billing Currency (if known — defaults to DEFAULT_CURRENCY from variables.md if not set)
 
 Create a new row in VENDOR_DATABASE with Status: Active.
 Then re-run the lookup (Step V1) to confirm the row was created, and proceed with intake.

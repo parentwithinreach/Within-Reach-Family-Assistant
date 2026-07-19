@@ -70,7 +70,7 @@ For each activity, extract:
 - Items needed (if listed)
 - Who does pickup (if listed)
 
-Output in the Activities Reference format from household.md:
+Output as a table ready to enter directly into the Schedule database in Notion:
 [Child] | [Activity] | [Day] | [Time] | [Location] | [Items] | [Pickup person]
 
 STEP 3 — GAPS REPORT
@@ -85,7 +85,7 @@ Do not include anything that should be entered manually (personal information).
 
 1. Review vendor output with client — correct names, add aliases
 2. Copy vendor table into Notion Vendor Table
-3. Copy activities reference into household.md
+3. Enter activities directly into the Schedule database in Notion
 4. Address gaps report verbally with client
 
 ---

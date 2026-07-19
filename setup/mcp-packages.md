@@ -26,19 +26,32 @@ Check in this order:
 | MCP | Package name | Status | Source |
 |---|---|---|---|
 | Notion | `@notionhq/notion-mcp-server` | Confirmed | Official — published by Notion |
-| Google Calendar | `UNVERIFIED` | Needs verification | Check modelcontextprotocol.io/servers |
-| Gmail | `UNVERIFIED` | Needs verification | Check modelcontextprotocol.io/servers |
+
+**Google (Calendar, Gmail, Drive) is no longer an npm package in this repo.** It previously had
+`UNVERIFIED-google-calendar-mcp-package` / `UNVERIFIED-gmail-mcp-package` placeholders here, which
+were never resolved to a working npm package name — a prior session instead stood up self-hosted
+`google-workspace` and `gmail-attachment-reader` servers as a substitute (see
+`setup/changelog.md`). Both have since been retired. Google access now goes entirely through
+**Claude Desktop's managed connector directory** — the client connects Calendar, Gmail, and Drive
+themselves with their own account (Settings → Connectors), the same way Notion can optionally be
+connected via its managed connector instead of the npm package above. There is nothing to verify
+here for Google: no package name, no GCP project, no credentials.
+
+Email attachment retrieval — the one capability the managed Gmail connector doesn't cover — is
+handled by a client-owned Google Apps Script (`tools/gmail-to-drive/`), not an MCP server. It has
+no package name either; it's pasted directly into the client's script.google.com account. See
+`tools/gmail-to-drive/README.md`.
 
 ---
 
-## How to verify and update
+## How to verify and update (Notion, or any future self-hosted addition)
 
 1. Go to modelcontextprotocol.io/servers
-2. Search for Google Calendar and Gmail
+2. Search for the package
 3. Note the exact package name listed
 4. Open `.claude/settings.json`
-5. Replace `UNVERIFIED-google-calendar-mcp-package` and `UNVERIFIED-gmail-mcp-package` with the confirmed names
-6. Set `"_verified": true` for each confirmed entry
+5. Add or update the entry under `mcpServers` with the confirmed name
+6. Set `"_verified": true` for the entry
 7. Commit the update
 
 ---

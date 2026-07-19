@@ -36,7 +36,9 @@ When signals from two domains appear in the same item, use the highest-stakes do
 
 ## Step T3 — Apply channel default if ambiguous
 
-If content signals are weak or absent after a full read:
+If content signals are weak or absent after a full read, run context/self-resolution.md (SR1–SR5) before asking. Prior records in Household Tracker, Vendors, or Schedule may resolve the domain.
+
+If still ambiguous after the sweep:
 
 **Email input:** default to Money Management. Proceed without asking.
 
@@ -59,8 +61,8 @@ Once classified, route to the appropriate workflow:
 | Domain | Action |
 |---|---|
 | **Money Management** | Execute whatsapp-workflow.md (Steps 2–8). Vendor lookup applies. |
-| **Family Ops** | Execute whatsapp-workflow.md (Steps 2–8). Classify as Schedule Change or Form/Admin. Read household.md to determine which calendars and members to notify. |
-| **Document Vault** | Document Vault workflow not yet built. File to CLIENT_WORKSPACE_FOLDER with a timestamp prefix. Flag: `⚠ Document received — Document Vault not yet active. Filed locally as [filename].` |
+| **Family Ops** | Execute whatsapp-workflow.md (Steps 2–8). Classify as Schedule Change or Form/Admin. Run Step T5 below to determine which calendars and members to notify. |
+| **Document Vault** | Read context/document-vault-workflow.md and execute Steps 1–8 (intake mode). |
 | **Asset Intelligence** | Phase 2. File to CLIENT_WORKSPACE_FOLDER. Flag: `⚠ Looks like a financial statement — Asset Intelligence module coming soon. Filed locally as [filename].` |
 | **Points & Miles** | Phase 2. File to CLIENT_WORKSPACE_FOLDER. Flag: `⚠ Looks like a card or points statement — Points & Miles module coming soon. Filed locally as [filename].` |
 
@@ -68,18 +70,21 @@ Once classified, route to the appropriate workflow:
 
 ## Step T5 — Family Ops notification routing
 
-For any item classified as Family Ops, read household.md after routing to determine who gets notified.
+For any item classified as Family Ops, resolve activity and notification routing from Notion — not
+from any local file. Household composition and schedule data live in the Household Members and
+Schedule databases, queried live.
 
-1. Match the activity or event to the Activities Reference table in household.md.
-2. Identify which children are affected.
-3. Identify who covers that activity (pickup column in Activities Reference).
-4. Update the relevant sub-calendar (CALENDAR_KIDS for school and activities, CALENDAR_FAMILY for whole-family events).
-5. Notify affected members based on their Notify settings in household.md:
-   - Members with "Schedule changes" or "Daily schedule" in their Notify list receive the update
-   - Members with assigned pickup days that fall on the affected date receive an additional pickup alert
+1. Run `context/self-resolution.md` SR5 (Schedule database) to match the activity or event —
+   resolves which child is affected, who does pickup, and which calendar to update.
+2. Update the relevant sub-calendar from SR5's result (CALENDAR_KIDS for school and activities,
+   CALENDAR_FAMILY for whole-family events).
+3. Run `context/self-resolution.md` SR4 (Household Members database) to determine who to notify:
+   - Members with `Schedule Changes` in their `Notify` field receive the update
+   - Members with `Pickup Days` matching the affected date receive an additional pickup alert
 
-If the activity is not found in the Activities Reference table:
-Flag: `⚠ Activity "[name]" not in Activities Reference — update household.md to enable automatic pickup routing.`
+If SR5 does not resolve the activity (genuinely not found in the Schedule database):
+Flag: `⚠ Activity "[name]" not found in Schedule — add it to the Schedule database to enable
+automatic pickup routing.`
 Still log the schedule change to CALENDAR_KIDS and NOTION_DATABASE.
 
 ---

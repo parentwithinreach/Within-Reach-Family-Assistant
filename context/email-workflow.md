@@ -1,6 +1,6 @@
 # Email Intake Workflow — Context & Instructions
 
-Runs automatically at 5:30am daily via scheduled task. Can also be triggered manually by the client forwarding or pasting an email, or saying "check my email."
+Runs automatically at 5am daily via scheduled task. Can also be triggered manually by the client forwarding or pasting an email, or saying "check my email."
 
 ---
 
@@ -23,6 +23,23 @@ Read from variables.md before executing.
 | FIRST_REMINDER_DAYS | Days before due date for first alert |
 | SECOND_REMINDER_DAYS | Days before due date for second alert |
 | POINTS_TRACKING_OPT_IN | true or false — whether to flag card spend for points tracker |
+| DEFAULT_CURRENCY | ISO currency code for the household's home currency (e.g. SGD) |
+| DRIVE_INVOICES_FOLDER | Google Drive folder ID — the landing zone a client-owned Apps Script (`tools/gmail-to-drive/`) files email attachments into, ahead of this workflow running |
+| DRIVE_DOCUMENTS_FOLDER | Google Drive folder ID for identity/insurance/tenancy documents — see Step 2 Document routing |
+| GMAIL_TO_DRIVE_LABEL | Gmail label the Apps Script applies to a message once its attachments are filed (default: `WR-Filed`) — informational only, this workflow does not need to check it |
+
+---
+
+## Architecture note — two-phase intake
+
+Attachments are **not** fetched directly from Gmail by this workflow. A client-owned Google Apps
+Script (`tools/gmail-to-drive/`, no GCP project, runs in the client's own account) files every
+attachment to `DRIVE_INVOICES_FOLDER` on its own schedule (every 30 minutes), tagging each filed
+file's name with the source Gmail message ID. This workflow — whether run as the scheduled 5am
+scan or a manual "check my email" — always runs after at least one Apps Script pass, so a filed
+attachment is normally already present in Drive by the time Step 1 looks for it. All email reading
+(sender, subject, body) and all attachment reading happen through Claude Desktop's managed Gmail
+and Drive connectors — there is no self-hosted server and no GCP credential in this pipeline.
 
 ---
 
@@ -30,7 +47,7 @@ Read from variables.md before executing.
 
 | Trigger | Mode |
 |---|---|
-| Scheduled 5:30am run | Automatic scan — run Step 0, output silently to Notion only |
+| Scheduled 5am run | Automatic scan — run Step 0, output silently to Notion only |
 | Client pastes or forwards email content | Triggered — skip to Step 1, confirm in chat |
 | Client says "check my email" | Manual scan — run Step 0, confirm in chat |
 | Client confirms a payment | Payment confirmation — skip to Payment Confirmation section |
@@ -56,16 +73,79 @@ If no emails are found in either mode: `No new items found.`
 
 ---
 
+## Step 0B — Needs You scan
+
+Runs as part of every 5am scheduled scan, immediately after Step 0. Can also be triggered manually ("check needs you" or "any family answers?").
+
+Query NOTION_DATABASE for rows where:
+- `Status` = `Pending`
+- `Question for Family` is not empty
+
+These are rows where Claude previously asked a question, the family has answered (by typing into the field and changing status back to Pending), and the answer has not yet been processed.
+
+For each matching row:
+
+1. **Read the answer** from `Question for Family`.
+2. **Determine what action was blocked** — use the row's Type, Amount, Due Date, and Notes to reconstruct what was incomplete.
+3. **Take the appropriate action** based on the answer:
+   - If the answer resolves a vendor match: update the Vendor relation, re-run vendor lookup (Step V2 onwards), and complete logging.
+   - If the answer resolves an amount or currency discrepancy: update the row with confirmed values and proceed.
+   - If the answer resolves a missing due date: set the Due Date and create the calendar event (Step 6).
+   - If the answer resolves a schedule confirmation: create the calendar series (Step 6 Schedule flow).
+   - If the answer is unclear or insufficient: write a follow-up question back into `Question for Family`, keep Status as `Needs Family Input`.
+4. **Once the action is complete:** clear the `Question for Family` field (set to empty). Status will be updated by whatever step completes the row (e.g. Pending stays Pending after logging; do not manually reset it here).
+
+**No chat output** during automated scan. Actions are reflected in Notion.
+
+**When to set Status = `Needs Family Input`:**
+Any workflow step that cannot proceed due to missing or ambiguous information should:
+1. Write the specific question into `Question for Family` on the affected row.
+2. Set Status → `Needs Family Input`.
+3. Stop processing that row. Do not log incomplete data.
+
+The row will surface in the Needs You view in Notion. The family answers in the same field and changes Status back to `Pending`. The next 5am scan picks it up.
+
+---
+
 ## Step 1 — Parse input
 
-Extract from the email:
+Extract from the email, via the managed Gmail connector (`get_thread`):
 - **Sender name and email address**
 - **Subject line**
 - **Email date received**
 - **Body text**
-- **Attachments** — if a PDF is attached, read it. Treat attachment content as primary; use body only to fill gaps.
+- **Gmail message ID** — needed below to locate any filed attachment
 
-If an attachment is unreadable or a key field is missing: do not log. Flag: `⚠ [filename] unreadable — please reshare or paste the text`
+**Attachments:** if the email has one or more attachments:
+
+1. Note the Gmail message ID from this email.
+2. Search `DRIVE_INVOICES_FOLDER` via the managed Drive connector (`search_files`) with a query
+   scoped to that folder and matching the message ID tag in the filename:
+   `parentId = 'DRIVE_INVOICES_FOLDER' and title contains '[<messageId>]'`
+   (the Apps Script names filed files `[<messageId>] <original filename>` — see
+   `tools/gmail-to-drive/Code.gs`.)
+3. **PDF found:** read it with `read_file_content` (managed Drive connector) — returns extracted
+   text directly. Treat as primary source; the email body may be blank when the invoice exists
+   only as a PDF.
+4. **Image found (JPEG/PNG/etc.):** do **not** try to read the image file itself —
+   the managed Drive connector cannot return visual content Claude can interpret from an image
+   (confirmed by direct testing, not assumed). Instead, the same search from Step 2 will also
+   return a second file the Apps Script created alongside it: `[<messageId>] <original filename>
+   (OCR)`, a Google Doc containing Drive's OCR'd text. Read *that* file with `read_file_content`
+   instead — Google Docs are one of its natively supported types. Treat the OCR'd text as primary,
+   same as a PDF.
+   - **No "(OCR)" companion found**: the OCR conversion may have failed for this image (quality,
+     format, or a transient error) while the original still filed successfully. Fall back to email
+     body text. Do not flag this to the client — treat it the same as any other unreadable
+     attachment (see below).
+5. **Neither the original file nor (for images) its OCR companion found at all:** the Apps Script
+   hasn't filed this attachment yet (it runs every 30 minutes; this scan may have caught the email
+   between passes). This is expected, not an error — **do not flag it to the client.** Skip this
+   email for this run; it will have a filed attachment by the next scan. Note internally:
+   `attachment_pending: [messageId]`.
+
+If a file was found but is unreadable (corrupt, unsupported type) or a key field is still missing
+after reading it: do not log. Flag: `⚠ [filename] unreadable — please reshare or paste the text`
 
 ---
 
@@ -82,8 +162,14 @@ Assign exactly one type. Use subject line as primary signal; fall back to body.
 | **Form / Admin** | Submission deadline, paperwork, registration |
 | **Schedule** | New class or event timetable establishing a recurring cadence (e.g. enrolment confirmation, term timetable) |
 | **Schedule Change** | Update, venue change, or cancellation to an existing schedule — no payment |
+| **Document** | A new or renewed identity, insurance, tenancy, or enrolment document delivered as an attachment (passport, IC/NRIC, work permit, insurance policy, tenancy agreement, enrolment letter, service contract). Not the same as an expiry *notice* about a document — a notice with no attached document is Renewal or Reminder instead, handled by `context/member-expiry.md`. |
 
 If a single email contains both a schedule and a payment (e.g. an enrolment confirmation with fees), treat as two separate items: one Schedule, one Payment. Process each independently through the remaining steps.
+
+**For Document type:** skip Steps 2B–7 below. Execute `context/document-vault-workflow.md` Steps 1–8
+against the email content and the Drive-filed attachment located in Step 1 — that workflow handles
+its own Drive routing and creates its row in the Documents database (not Household Tracker). Return
+to Step 0 for the next email once it completes.
 
 ---
 
@@ -96,7 +182,7 @@ Read context/vendor-lookup.md and execute the full vendor lookup against the ext
 - If partial match: surface to client for confirmation. Do not proceed until resolved.
 - If no match: halt and flag unrecognised vendor. Do not proceed until resolved.
 
-Skip for Form / Admin, Schedule, and Schedule Change types.
+Skip for Form / Admin, Schedule, Schedule Change, and Document types.
 
 ---
 
@@ -105,7 +191,8 @@ Skip for Form / Admin, Schedule, and Schedule Change types.
 Pull out remaining fields not already filled by vendor lookup. Leave blank if not present — do not guess.
 
 - **Source** — from vendor lookup (canonical name) or extracted sender for non-vendor types
-- **Amount** — figures only, include currency. Show raw text and formatted value: `$120.00 (extracted: "S$120.00")`
+- **Amount** — numeric value only, no currency symbol. Show extracted text and parsed value: `120.00 (extracted: "S$120.00")`
+- **Currency** — ISO code extracted from the amount symbol or text (e.g. S$ → SGD, US$ → USD, £ → GBP). If not stated in the document, use the vendor's Billing Currency from lookup. If still unknown, use DEFAULT_CURRENCY from variables.md.
 - **Due date** — exact date if stated. Show raw text and converted date: `15 Jun 2026 (extracted: "payable by 15 June 2026")`. Convert relative dates using today's date.
 - **Action required** — anything beyond payment
 - **Notes** — anything relevant that doesn't fit above. Always append: `[Subject: …]`
@@ -145,11 +232,13 @@ For **Schedule** type: do not log to NOTION_DATABASE. Proceed directly to Step 6
 
 For all other types:
 
-**5a — File original attachment to Google Drive (if applicable)**
+**5a — Confirm the filed attachment (or export email as HTML if none)**
 
-If the email had a readable attachment (PDF, image):
+If the email had a readable attachment (located and read in Step 1 — it is already sitting in
+`DRIVE_INVOICES_FOLDER`, filed by the Apps Script, no re-fetch or re-upload needed):
 
-1. Name the file using this format:
+1. Note the canonical name this file *should* be known as, for the Notion row and for anyone
+   browsing Drive:
    `YYYY-MM-DD [Vendor Name] [Type][ Amount if present].[original extension]`
    - Date: use the invoice date if stated; otherwise today's date (YYYY-MM-DD)
    - Vendor Name: canonical name from vendor lookup
@@ -160,11 +249,23 @@ If the email had a readable attachment (PDF, image):
      - `2026-06-15 SP Group Payment SGD 120.50.pdf`
      - `2026-07-01 Great Eastern Insurance Renewal.pdf`
      - `2026-06-01 SAFRA Swimming Receipt SGD 85.00.jpg`
+   - *(The file's actual Drive filename stays as the Apps Script named it —
+     `[<messageId>] <original filename>` — the managed Drive connector's confirmed tool set has no
+     verified rename operation. Use the canonical name above for the Notion `Bill` title and Source
+     File description; do not assume the Drive file itself has been renamed.)*
 
-2. Upload to DRIVE_INVOICES_FOLDER (from variables.md)
-3. Save the returned Google Drive file URL — used in 5b below
+2. Get the file's Drive URL from its metadata (managed Drive connector, `get_file_metadata`) — this
+   is the file the Apps Script already filed; there is nothing to upload.
+   - **For a PDF:** use the PDF file's ID from Step 1.
+   - **For an image:** use the *original image's* file ID, not the `(OCR)` companion Doc — the
+     Source File link is for a human opening it later to see the actual bill/document; the OCR
+     Doc is a parsing aid Claude reads internally in Step 1 and is not the record anyone should be
+     linked to.
 
-If the email had no attachment (text only): skip 5a. Source File will be blank in Notion.
+If the email had no attachment (text only): generate a clean HTML export of the email (sender,
+date, subject, full body) and upload it via the managed Drive connector (`create_file`) as
+`YYYY-MM-DD [Vendor Name] [Type].html` to `DRIVE_INVOICES_FOLDER`. Use the returned URL as Source
+File. This ensures Notion always has a linked source record even when no attachment exists.
 
 ---
 
@@ -178,6 +279,7 @@ Create a row in NOTION_DATABASE (Household Tracker). Use these exact property na
 | Type | Select | From Step 2 |
 | Status | Select | Pending (or Paid if type is Receipt) |
 | Amount | Number | Numeric value only — no currency symbol. e.g. `120.50` |
+| Currency | Select | ISO code from Step 3 — e.g. `SGD`, `USD`. Never blank: fall back to DEFAULT_CURRENCY |
 | Due Date | Date | From Step 3 — YYYY-MM-DD |
 | Action Required | Text | From Step 3 (blank if none) |
 | Payment Link | URL | From Step 3 or vendor lookup (blank if not found) |
@@ -185,6 +287,7 @@ Create a row in NOTION_DATABASE (Household Tracker). Use these exact property na
 | Notes | Text | From Step 3 — always append `[Subject: …]` |
 | Source File | Files & Media | Google Drive URL from Step 5a (blank if no attachment) |
 | Calendar Event ID | Text | Leave blank — filled in Step 6 after calendar event is created |
+| Last Synced | Date | Write today's date after every successful log or update to this row |
 
 **Source is not a Notion property.** The extracted vendor name feeds the Bill title and the Vendor relation — it does not map to any standalone field. After creating the row, link it to the Vendor record by adding the new row to the Vendor's "Tracker Entries" relation.
 
@@ -199,26 +302,32 @@ Create a row in NOTION_DATABASE (Household Tracker). Use these exact property na
 - Title: `[Type]: [Source] — [Amount if applicable]`
 - Description: include Payment Link if found; include UEN / PayNow if found; include a note to check Notion for full details
 - Reminder FIRST_REMINDER_DAYS days before; second reminder SECOND_REMINDER_DAYS days before
-- Write the returned Google Calendar event ID back to the Notion row in the `Calendar Event ID` field
+- Write the returned Google Calendar event ID to the `Calendar Event ID` field on the Household Tracker row. Write today's date to `Last Synced` on the same row.
 - Confirm: `↩ Calendar event created: [date]`
 
-**For Receipt:** no calendar event. Skip.
+**For Receipt:** no calendar event. Skip. Write today's date to `Last Synced` on the Household Tracker row.
 
-**For Schedule Change:** update the existing recurring series on the relevant sub-calendar. No new reminder.
+**For Schedule Change:** update the existing recurring series on the relevant sub-calendar. No new reminder. Write today's date to `Last Synced` on the Household Tracker row.
 
 **For Schedule (new recurring class or event):**
-1. Present extracted details to client for confirmation:
+1. Query SCHEDULE_DATABASE_URL for an existing row where Activity matches (fuzzy, case-insensitive).
+   - **Match found:** activity already in Schedule. Use the existing row — skip to step 3, write event ID back to that row at step 4b.
+   - **No match:** new activity. Proceed to step 2.
+2. Present extracted details to client for confirmation:
    `New schedule to add — [Activity]: [Days/times], [Venue if stated], [Start–End dates if stated]. Add to calendar?`
-2. Wait for client confirmation. Do not create series until confirmed.
+   Wait for client confirmation. Do not create series until confirmed.
+   (Automated 5am scan: flag for client review instead — `⚠ Schedule item found — requires confirmation before calendar entry is created: [Activity], [Days/times]. Reply to confirm.`)
 3. On confirmation: create a recurring calendar series on the appropriate sub-calendar (CALENDAR_KIDS for a child's activity, CALENDAR_FAMILY for a family event).
    - Title: `[Activity name]`
    - Recurrence: match the extracted pattern (weekly on [day], etc.)
    - Start/end dates: use extracted term bounds if stated; leave open-ended if not
    - Description: include venue, any notes (coach, group, level)
    - No payment reminders — this is a schedule entry only
-4. Confirm: `Added to calendar: [Activity] — [Days/times], starting [date][, ending [date] if bounded].`
+4a. If new activity: create a row in SCHEDULE_DATABASE (Activity, Child if identifiable, Day, Start Time, End Time, Location, Recurrence, Status = Active). Write the returned calendar event ID to `Calendar Event ID`. Write today's date to `Last Synced`.
+4b. If existing Schedule row matched: write the returned calendar event ID to `Calendar Event ID` on that row. Write today's date to `Last Synced`.
+5. Confirm: `Added to calendar: [Activity] — [Days/times], starting [date][, ending [date] if bounded].`
 
-**For automated 5:30am scan:** Schedule type items cannot be confirmed automatically. Flag them for client review: `⚠ Schedule item found — requires confirmation before calendar entry is created: [Activity], [Days/times]. Reply to confirm.`
+**For automated 5am scan:** Schedule type items cannot be confirmed automatically. Flag them for client review: `⚠ Schedule item found — requires confirmation before calendar entry is created: [Activity], [Days/times]. Reply to confirm.`
 
 ---
 
@@ -232,7 +341,7 @@ For scan mode triggered manually ("check my email"), lead with:
 `Scanned inbox — [n] items found, [n] logged, [n] duplicates skipped.`
 Then one line per item.
 
-**Automated 5:30am scan:**
+**Automated 5am scan:**
 No chat output. Notion is the record. Items appear in NOTION_DATABASE when the client checks.
 
 If anything was unclear on any item: `⚠ [What was unclear]`

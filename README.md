@@ -2,7 +2,7 @@
 
 A Claude plugin for household management. Handles bill tracking, email and WhatsApp intake, family scheduling, vendor management, document expiry monitoring, and travel planning — configured per household and deployed by the operator.
 
-**This repo is the core plugin. Client-specific config files (`variables.md`, `household.md`) are created at onboarding and never committed.**
+**This repo is the core plugin. Client-specific config files (`variables.md`) are created at onboarding and never committed. Household composition lives in Notion, not in a local file.**
 
 ---
 
@@ -41,7 +41,6 @@ setup/
   onboarding-guide.md     — operator setup guide (60–90 min per client)
   client-brief.md         — client-facing one-pager
 variables.template.md     — copy and fill per client → variables.md
-household.template.md     — copy and fill per client → household.md
 ```
 
 ---
@@ -56,11 +55,11 @@ Full instructions in `setup/onboarding-guide.md`. Short version:
 cd ~/Google\ Drive/My\ Drive/Within\ Reach\ —\ [Household\ Name]
 git clone https://github.com/parentwithinreach/Within-Reach-Family-Assistant.git .
 
-# 3. Create config files from templates
+# 3. Create config file from template
 cp variables.template.md variables.md
-cp household.template.md household.md
 
-# 4. Fill in both files on the onboarding call with the client
+# 4. Fill it in on the onboarding call with the client; enter household composition
+#    directly into the Household Members and Schedule Notion databases
 # 5. Build three Notion databases, set up calendar sub-calendars, email forwarding
 # 6. Connect MCPs, run test, activate scheduled task
 ```

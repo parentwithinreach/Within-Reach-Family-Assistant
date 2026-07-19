@@ -1,6 +1,6 @@
 # Member Expiry Check — Shared Utility
 
-Runs as part of the daily 5:30am scan. Queries the Documents database for upcoming document expiries and generates a three-stage reminder sequence: 6 months out, 60 days out, and 2 days out.
+Runs as part of the daily 5am scan. Queries the Documents database for upcoming document expiries and generates a three-stage reminder sequence: 6 months out, 60 days out, and 2 days out.
 
 Calendar event descriptions are populated from the Renewal Procedures database — update that database to change renewal links, steps, or processing times across all future events.
 

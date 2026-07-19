@@ -2,6 +2,216 @@
 
 ---
 
+## 2026-07-14 (session 11)
+
+### 1. Google integration migrated off self-hosted servers to managed connectors + client Apps Script
+
+**Problem:** Gmail, Calendar, and Drive access ran through two self-hosted MCP servers
+(`google-workspace`, `gmail-attachment-reader`), both authenticating with a `GOOGLE_REFRESH_TOKEN`
+minted from an operator-created GCP OAuth project. In Testing mode that token expired every 7
+days; even published, it could be silently revoked with no proactive detection — one dead token
+took down Gmail, Drive, and Calendar intake simultaneously, for every client sharing that
+architecture. This also meant every client onboarding required the operator to create a GCP
+project, enable APIs, and mint per-client credentials — a real barrier to a client running the
+assistant independently.
+
+**Root cause:** Claude Desktop's managed Gmail connector has no tool to retrieve attachment
+*content* — it returns `attachment_id`s but nothing to exchange them for bytes (confirmed against
+the live connector schema; its `create_draft` tool even references a `GetMessageAttachment` RPC
+the connector doesn't expose). That one gap was the entire justification for running a self-hosted
+server, but the servers ended up carrying far more surface area (Drive filing, PDF parsing, Gmail
+body reads) than that one gap required.
+
+**Resolution:** a small Google Apps Script (`tools/gmail-to-drive/Code.gs`) now runs *inside the
+client's own Google account* — no GCP project, no OAuth app, no refresh token — on a 30-minute
+trigger. It files each email attachment to `DRIVE_INVOICES_FOLDER`, tagging the filename with the
+source Gmail message ID (`search_files` has no queryable description field, so correlation had to
+be filename-based, not the description-field approach originally drafted). Everything downstream —
+reading email bodies, parsing filed PDFs/images, filing WhatsApp/Dispatch shares, calendar events —
+now runs on Claude Desktop's managed connectors, authenticated directly by the client on their own
+account. This is a genuine two-phase pipeline: the Apps Script (Phase 1) always runs ahead of the
+assistant's scan (Phase 2) on the schedule, so there's no race — a not-yet-filed attachment is
+simply deferred to the next cycle, logged, and never surfaced to the client as an error.
+
+Document routing was rewritten alongside this: previously `email-workflow.md` had no `Document`
+classification at all (only `morning-scan.template.md` did), so a manually-triggered "check my
+email" would mishandle an emailed passport/work-permit scan as a bill. Both files now classify
+`Document` type consistently and hand off to `context/document-vault-workflow.md`, which copies
+the file from the invoices landing zone into `DRIVE_DOCUMENTS_FOLDER` and creates a Documents-DB
+row instead of a Household Tracker row. (Known gap: the managed Drive connector's confirmed tool
+set has no delete/move operation, so the landing-zone original remains alongside the copy until a
+delete tool is confirmed — noted inline in the workflow.)
+
+**Changes:**
+- `tools/gmail-to-drive/Code.gs`, `tools/gmail-to-drive/README.md` — new. The Phase-1 script and
+  its install guide.
+- `tools/gmail-attachment-reader/` — retired (removed; see note below on physical deletion).
+- `start-workspace-mcp.sh` — retired (removed).
+- `.claude/settings.json` — `google-workspace` and `gmail-attachment-reader` server entries
+  removed; only `notion` remains. `_notes` rewritten to describe the managed-connector + Apps
+  Script architecture.
+- `.claude/settings.local.json` — stale `mcp__gmail-attachment-reader__get_gmail_attachment`
+  permission entry removed.
+- `context/email-workflow.md` — Step 1 attachment handling rewritten around Drive-file correlation
+  by message ID + managed `read_file_content`; added `Document` type to Step 2's classification
+  table (previously only in `morning-scan.template.md`); Step 5a rewritten from
+  fetch-and-upload to link-the-already-filed-file; `user_google_email` params removed throughout;
+  `DRIVE_DOCUMENTS_FOLDER` and `GMAIL_TO_DRIVE_LABEL` added to the Variables table.
+- `context/whatsapp-workflow.md` — Step 6a's Drive upload moved from `create_drive_file` (with a
+  download-URL dependency that silently failed for native WhatsApp attachments) to the managed
+  `create_file` using the binary Claude already has — this also incidentally fixes that old
+  no-download-URL gap.
+- `context/document-vault-workflow.md` — Step 6 rewritten with two paths: direct managed upload
+  for chat-shared documents, and copy-from-landing-zone for email-delivered ones (the routing
+  mechanism above).
+- `skills/morning-scan/morning-scan.template.md` — Step 1 and Step 6 rewritten to match
+  email-workflow.md's model; explicitly documents this scan as Phase 2 of the pipeline; error
+  handling and operator-log examples updated from attachment-fetch errors to the
+  attachment-pending/deferred model.
+- `skills/coherence-check/SKILL.md` — CHECK 8's worked example was itself wrong (it asserted
+  `create_drive_file` was a fictitious tool name; it was in fact real, just on a different server
+  than assumed) — replaced with a parameter-mismatch example and an instruction to verify against
+  the live tool list, not memory. Added a new assertion flagging any reference to the retired
+  servers, `get_gmail_attachment_content`, `create_drive_file`, `user_google_email`, or
+  `GOOGLE_REFRESH_TOKEN`/`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
+- `skills/onboard-client/SKILL.md` — added a `GMAIL_TO_DRIVE_LABEL` interview question; the
+  confirmation checklist now includes installing the Apps Script and connecting Gmail/Drive as
+  managed connectors (previously only mentioned Notion + Calendar).
+- `setup/operator-runbook.md` — Step 3's GCP/OAuth credential creation for Google removed entirely
+  (kept only Notion); new Step 10a inserted for the Apps Script install; both Step 13s
+  (package verification, MCP connection) rewritten — Google has no package to verify, and Drive
+  is now an explicit fourth connector alongside Notion/Calendar/Gmail; post-onboarding checklist
+  updated to match.
+- `setup/mcp-packages.md` — removed the long-unresolved `UNVERIFIED-google-calendar-mcp-package` /
+  `UNVERIFIED-gmail-mcp-package` placeholders; documented the managed-connector path and the Apps
+  Script's non-MCP nature.
+- `variables.template.md` — added `GMAIL_TO_DRIVE_LABEL`; annotated `DRIVE_INVOICES_FOLDER` /
+  `DRIVE_DOCUMENTS_FOLDER` with their new landing-zone-vs-destination roles.
+
+**Note on physical file deletion:** `tools/gmail-attachment-reader/` and `start-workspace-mcp.sh`
+were removed from tracking in this change; if you're reading this in a checkout where they still
+exist on disk, that deletion was pending explicit operator confirmation at the time this entry was
+written (an auto-mode safety check blocks deleting pre-existing files without an explicit
+in-the-moment go-ahead, separate from the plan approval that named this step) — delete them
+manually once confirmed, or re-run the deletion.
+
+### 2. Live verification of the managed-connector migration — found and fixed a real gap in image handling
+
+**Problem:** entry 1 above was designed from tool *schemas*, not tested against the live
+connectors. Before trusting it, the design was verified directly: uploaded synthetic PDF/image
+test files to the actual connected Drive account (`parentwithin.reach@gmail.com`), read them back,
+created and deleted a real Calendar event, and read real Gmail threads.
+
+**Confirmed working, no changes needed:**
+- PDF text extraction via `read_file_content` — exact text recovered, twice.
+- `copy_file` (the document-routing mechanism in `document-vault-workflow.md`) — exact content
+  preserved.
+- `create_event` / `get_event` / `delete_event` — created, read back identical, deleted cleanly.
+- `search_threads` / `get_thread` — correct results; one edge case noted (a single very
+  heavily-formatted marketing email's `FULL_CONTENT` exceeded the harness's returnable size —
+  unlikely to affect typical bill emails, not otherwise acted on).
+
+**Confirmed broken — the real finding:** neither `read_file_content` nor `download_file_content`
+gives Claude visual/multimodal access to an image file. `read_file_content` returned empty content
+even for a byte-perfect small test image; `download_file_content` returns raw base64 as a JSON text
+field, not a viewable image block. This directly contradicted the assumption in entry 1 that image
+attachments could simply be "read visually" via the managed Drive connector the same way the
+retired custom server did.
+
+**Also found, not fully resolved:** `create_file`'s `base64Content` parameter produced
+inconsistent, non-deterministic truncation on payloads as small as ~4KB in testing (three
+different truncation ratios across three attempts at similar sizes) — but this testing required
+manually relaying large base64 strings through Bash into each tool call, so the tool itself cannot
+be cleanly separated from that transcription process as the cause. This risk is scoped narrowly:
+it only affects the *archival Drive copy* step in `whatsapp-workflow.md`/`document-vault-workflow.md`'s
+chat-share paths, not whether Claude can read/classify a chat-shared image (native multimodal
+reading in the live conversation is unaffected and was never in question). Resolved with a
+self-check rather than further testing (see below).
+
+**Changes:**
+- `tools/gmail-to-drive/Code.gs` — added `ocrImageAttachment_`, using the Drive API Advanced
+  Service's `ocr: true, convert: true` upload parameters to produce a companion Google Doc with
+  recognized text for every image attachment, filed alongside the original. This is the fix for
+  the image-reading gap: OCR happens server-side inside the client's own Apps Script execution,
+  before the assistant ever needs to touch the image, sidestepping both the visual-read gap and
+  the `create_file` write-reliability question (Apps Script's own Drive write is unrelated to that
+  MCP tool). Main loop updated to call it for `image/*` attachments; failure here is non-blocking
+  (falls back to email body, same as any unreadable attachment).
+- `tools/gmail-to-drive/README.md`, `setup/operator-runbook.md` (Step 10a) — added the Drive API
+  Advanced Service enable step (one click in the Apps Script editor, no GCP console, no
+  credential) and an image-attachment test to the onboarding verification.
+- `context/email-workflow.md`, `skills/morning-scan/morning-scan.template.md` — image-attachment
+  handling rewritten: look for the `... (OCR)` companion Doc and read that via `read_file_content`
+  instead of attempting to read the image directly; explicit fallback to email body if the OCR
+  companion is missing.
+- `context/whatsapp-workflow.md`, `context/document-vault-workflow.md` (chat-share branch only) —
+  added a post-upload size check: compare `create_file`'s returned `fileSize` against the known
+  original size; log a non-blocking warning on mismatch rather than silently trusting the upload.
+  Does not delay or block logging the bill/document, since Claude already read the content directly
+  from the conversation before any Drive upload — only the archival copy is in question.
+
+---
+
+## 2026-06-30 (session 10)
+
+### 1. Self-resolution — assistant must sweep all databases before asking questions
+
+**Problem:** The assistant was correctly parsing attachment content but asking the client questions that existing Notion data could have answered — vendor identity, currency, amount, who paid, pickup person — because the only database being checked before surfacing a question was the Vendors database.
+
+**Root cause:** No systematic sweep existed. Each workflow checked one database (Vendors) and immediately halted on ambiguity.
+
+**Changes:**
+- `context/self-resolution.md` — new file. Defines a mandatory pre-question sweep across all 8 relevant databases in priority order (Vendors → Household Tracker → Payments → Household Members → Schedule → Documents → Insurance Policies → Household Essentials). If the sweep resolves the ambiguity, proceed silently. Only ask if the full sweep fails.
+- `CLAUDE.md` — Step 8 added: read `context/self-resolution.md` on every session start.
+- `context/vendor-lookup.md` — Step V1.5 added: run self-resolution sweep before surfacing any partial-match or no-match question.
+- `context/triage-logic.md` — Step T3 updated: run self-resolution sweep before asking "is this a bill, schedule, or document?" on ambiguous WhatsApp input.
+- `context/whatsapp-workflow.md` — "Needs Family Input" section updated: full sweep required before this status can be triggered.
+- `setup/operator-project-instructions.md` — `context/self-resolution.md` added to knowledge files upload list.
+- `skills/onboard-client/SKILL.md` — `context/self-resolution.md` added to step 7 knowledge files list.
+- `skills/dispatch/dispatch.template.md` — `context/self-resolution.md` and `context/document-vault-workflow.md` added to knowledge files comment header.
+- `skills/coherence-check/SKILL.md` — `context/document-vault-workflow.md` and `context/self-resolution.md` added to files-to-read list.
+
+---
+
+### 2. Schedule DB integration — new activities now create a Schedule row and write Calendar Event ID
+
+**Problem:** When a new Schedule type item arrived (WhatsApp or email), the workflow created a Google Calendar recurring series but never checked or updated the Schedule database. New activities were not being added to Schedule DB. The Calendar Event ID field on Schedule rows was never populated.
+
+**Root cause:** The Schedule workflow only created a calendar series and confirmed to the client. It had no awareness of the Schedule database.
+
+**Changes:**
+- `context/whatsapp-workflow.md` — Step 7 Schedule flow rewritten. Now: (1) query SCHEDULE_DATABASE_URL first — if match found, use existing row; if no match, confirm with client then create new row. (2) After creating calendar series, write returned event ID to `Calendar Event ID` and today's date to `Last Synced` on the Schedule row. Payment/admin types write event ID and Last Synced to Household Tracker row. Two paths explicitly separated.
+- `context/email-workflow.md` — same fix applied. 5am scan path flags Schedule items for client confirmation before creating series.
+
+---
+
+### 3. Last Synced — now written on every successful Notion row update
+
+**Problem:** `Last Synced` field exists across 7+ databases in the schema but no workflow ever wrote to it.
+
+**Changes:**
+- `context/whatsapp-workflow.md` — `Last Synced` added to Household Tracker row schema table. Step 7 writes today's date to `Last Synced` on every successful log or update.
+- `context/email-workflow.md` — same additions.
+- `skills/morning-scan/morning-scan.template.md` — Step 7 updated: writes `Last Synced` alongside `Calendar Event ID` on Tracker row.
+
+---
+
+### 4. Image attachment handling — morning scan was skipping all images
+
+**Problem:** Morning Scan Step 1 explicitly skipped all `image/*` attachments, falling back to the email body. Invoices arriving as screenshots (blank email body, invoice only in image) were being missed entirely — no data extracted, nothing logged.
+
+**Root cause:** Written with a false assumption that `get_gmail_attachment` cannot handle images. Claude is multimodal and can read image attachments visually.
+
+**Changes:**
+- `skills/morning-scan/morning-scan.template.md` — Step 1 rewritten: `get_gmail_attachment` is now called for all attachment types including images. Images are read visually as primary source. The blanket image skip is removed.
+- `skills/morning-scan/morning-scan.template.md` — Step 4 note updated: removed "images are skipped" language; replaced with instruction to treat visual image content as primary source.
+- `skills/morning-scan/morning-scan.template.md` — Step 6 rewritten: "save the email as a PDF" replaced with a correct three-priority filing order: (1) file actual attachment to Drive, (2) HTML email export as fallback, (3) blank Source File with Notes summary if Drive unavailable.
+- `context/email-workflow.md` — Step 1 updated: now explicitly covers image attachments alongside PDFs, with instruction to read visually.
+- `context/email-workflow.md` — Step 5a updated: "no attachment" fallback now generates and uploads an HTML email export instead of leaving Source File blank.
+- `skills/email-intake/SKILL.md` — description updated to reflect image attachment support and HTML export filing.
+
+---
+
 ## 2026-06-28 (session 9)
 
 ### Fix payment confirmation — was writing to wrong database
