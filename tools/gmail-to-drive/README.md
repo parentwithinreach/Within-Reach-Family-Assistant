@@ -1,9 +1,10 @@
 # gmail-to-drive
 
-A Google Apps Script that files email attachments to Drive — the **Phase-1 filing pass** for
-the two-phase email intake pipeline. It runs **inside the client's own Google account**. There
-is no GCP project, no OAuth app, and no refresh token to maintain: the script uses the account's
-own Gmail/Drive permissions, granted once when the client authorizes it.
+A Google Apps Script with two jobs: it files email attachments to Drive — the **Phase-1 filing
+pass** for the two-phase email intake pipeline — and it **sends the daily Family Briefing digest
+email** on the assistant's behalf (the digest outbox, below). It runs **inside the client's own
+Google account**. There is no GCP project, no OAuth app, and no refresh token to maintain: the
+script uses the account's own Gmail/Drive permissions, granted once when the client authorizes it.
 
 This replaces the old self-hosted `gmail-attachment-reader` MCP server and `google-workspace`'s
 attachment-fetch tool. Those required an operator-managed GCP project whose refresh token was a
@@ -26,9 +27,26 @@ On a schedule (every 30 minutes by default):
    file — confirmed by direct testing. Without this, a photographed or screenshotted bill would
    have no readable content at all on the assistant's side.
 
-That's it. It does **not** parse, classify, or file anything into Notion — the assistant does
+It does **not** parse, classify, or file anything into Notion — the assistant does
 that in Phase 2 (the Morning Scan, or a manual "check my email"), using the managed Drive
 connector to read what this script filed. See `context/email-workflow.md` for the full pipeline.
+
+## The digest outbox (second job)
+
+The assistant's managed Gmail connector can create drafts but **cannot send email**, so the
+Morning Scan can't deliver the daily Family Briefing to the parents' personal inboxes on its own.
+This script closes that gap:
+
+1. The Morning Scan writes the finished digest as a plain-text file into
+   `DIGEST_OUTBOX_FOLDER` (via the managed Drive connector), named exactly as the email subject
+   should read — e.g. `Family Briefing — Wed 7 May 2026.txt`.
+2. On its own trigger (every 10 minutes), `sendDigestOutbox()` picks up any file in that folder
+   not yet marked sent, emails it to `DIGEST_RECIPIENTS` (subject = filename minus extension,
+   body = file content), and renames the file with a `[SENT] ` prefix so it's never sent twice.
+3. A failed send leaves the filename untouched, so the next run retries it automatically.
+
+Because the send happens from the household forwarding account itself, replies land back in the
+monitored inbox — the same place the family already forwards bills to.
 
 ## Setup (done once per client, during onboarding)
 
@@ -55,6 +73,12 @@ At the top of the pasted script, set:
   it, update `GMAIL_TO_DRIVE_LABEL` in `variables.md` to match.
 - `SEARCH_QUERY` — should mirror the Gmail filter keywords set up in the operator runbook's Gmail
   filter step. Keep the two in sync so the script and the filter agree on what counts as a bill.
+- `DIGEST_OUTBOX_FOLDER_ID` — open the client's digest outbox folder in Drive, copy the ID from
+  the URL. Must match `DRIVE_DIGEST_OUTBOX_FOLDER` in the client's `variables.md`. Create the
+  folder first if it doesn't exist yet — anywhere in the client's own Drive works, there is no
+  per-client Drive folder in this architecture (see `setup/operator-runbook.md` Step 11).
+- `DIGEST_RECIPIENTS` — the parents' personal email addresses. Must match `PARENT1_EMAIL` /
+  `PARENT2_EMAIL` in `variables.md`. Single-parent household: one entry.
 
 Save the script (Ctrl/Cmd+S).
 
@@ -69,10 +93,15 @@ Save the script (Ctrl/Cmd+S).
      normal for a personal script. It is not a warning about the script's safety, only about it
      not carrying Google's official verification badge.
 4. Confirm in the execution log (View → Executions, or the log panel) that it says:
-   `Trigger created: fileAttachmentsToDrive runs every 30 minutes.`
+   `Triggers created: fileAttachmentsToDrive every 30 minutes, sendDigestOutbox every 10 minutes.`
 
-The trigger now runs independently of any Claude session, Claude Desktop, or the operator's
-machine — it lives entirely in the client's Google account.
+The triggers now run independently of any Claude session, Claude Desktop, or the operator's
+machine — they live entirely in the client's Google account.
+
+**Upgrading an existing install** (a client running the older filing-only version): paste in the
+new `Code.gs`, fill in the two new digest config values, and re-run `setUpTrigger`. Google will
+prompt for authorization again — the digest job needs Gmail-send and Docs scopes the original
+version never asked for. Same click-through as the first time.
 
 ### 4. Verify it during the onboarding test run
 
@@ -115,3 +144,24 @@ exercises the OCR path specifically:
   Service isn't enabled (Step 1.5). This fails silently from the assistant's point of view — it
   just falls back to email body text for that item, same as any unreadable attachment — so it's
   worth checking the execution log if image-based bills seem to be under-processing.
+
+### Digest outbox
+
+**Verify during onboarding:** drop a plain-text file named `Digest test — [today's date].txt`
+with a line of body text into the digest outbox folder. Within 10 minutes, every address in
+`DIGEST_RECIPIENTS` should receive an email with that subject and body, and the Drive file should
+be renamed `[SENT] Digest test — ...`. If not, check **View → Executions** for a
+`sendDigestOutbox` error.
+
+- **Digest email never arrives, file never renamed** — most commonly `DIGEST_OUTBOX_FOLDER_ID`
+  pointing at the wrong folder (the Morning Scan writes to the folder in `variables.md`; this
+  script reads from the ID configured here — they must be the same folder), or the script was
+  never re-authorized after the digest job was added (re-run `setUpTrigger`).
+- **Digest arrives twice** — a rename failed after a successful send (logged as
+  `SENT but rename failed`). Rename the file in Drive manually with the `[SENT] ` prefix.
+- **File renamed `[SENT]` but nothing arrived** — check the sending account's Gmail **Sent**
+  folder. If the mail is there, delivery is a recipient-side issue (spam folder, typo in
+  `DIGEST_RECIPIENTS`).
+- **Empty digest file skipped** — logged as `is empty — skipped, not renamed`; the file is left
+  alone so the operator can inspect it. The Morning Scan should never write an empty digest, so
+  treat this as a scan-side bug.

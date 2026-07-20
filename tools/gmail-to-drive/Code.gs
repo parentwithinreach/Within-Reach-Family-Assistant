@@ -27,6 +27,16 @@
  * filed Drive files by messageId via the managed Drive connector. Because
  * Phase 1 always runs first, Phase 2 never has to race the attachment.
  *
+ * SECOND JOB — digest outbox (sendDigestOutbox below): the assistant's
+ * managed Gmail connector can create drafts but cannot SEND email, so the
+ * Morning Scan cannot deliver the daily Family Briefing digest to the
+ * parents' personal inboxes on its own. Instead, the scan writes the
+ * digest as a plain-text file into DIGEST_OUTBOX_FOLDER (via the managed
+ * Drive connector), and this script — which CAN send, using the account's
+ * own Gmail — picks up any unsent file there on its own trigger, emails it
+ * to DIGEST_RECIPIENTS, and renames the file [SENT] so it is never sent
+ * twice. Subject = filename (minus extension), body = file content.
+ *
  * Setup: see README.md in this folder. Requires the "Drive API" Advanced
  * Service enabled (Editor -> Services -> + -> Drive API) for the OCR
  * helper to work — a one-click toggle inside this Apps Script project
@@ -65,6 +75,26 @@ var SEARCH_QUERY =
 // Maximum threads processed per run — keeps each run fast; the next
 // trigger picks up anything left over.
 var MAX_THREADS_PER_RUN = 25;
+
+// --- Digest outbox (see "SECOND JOB" in the file header) ---
+
+// The Drive folder ID the Morning Scan writes digest files into. Must
+// match DRIVE_DIGEST_OUTBOX_FOLDER in the client's variables.md. Open the
+// folder in Drive, copy the ID from the URL (after /folders/).
+var DIGEST_OUTBOX_FOLDER_ID = 'PASTE_FOLDER_ID_HERE';
+
+// Who receives the digest. Must match PARENT1_EMAIL / PARENT2_EMAIL in the
+// client's variables.md. Single-parent household: one entry.
+var DIGEST_RECIPIENTS = [
+  'parent1@example.com',
+  'parent2@example.com'
+];
+
+// Prefix stamped onto a digest file's name after it has been emailed.
+// Files carrying this prefix are skipped forever; files without it are
+// sent on the next trigger run. Doubles as the retry mechanism — a failed
+// send leaves the name untouched, so the next run tries again.
+var DIGEST_SENT_PREFIX = '[SENT] ';
 
 // ---------------------------------------------------------------------------
 // Step 2 — Main entry point (this is what the trigger calls)
@@ -137,8 +167,88 @@ function fileAttachmentsToDrive() {
 }
 
 // ---------------------------------------------------------------------------
+// Step 2B — Digest outbox entry point (second trigger calls this)
+// ---------------------------------------------------------------------------
+
+/**
+ * Emails every unsent file in DIGEST_OUTBOX_FOLDER to DIGEST_RECIPIENTS,
+ * then renames each with DIGEST_SENT_PREFIX so it is never sent twice.
+ *
+ * Subject: the filename minus its extension (the Morning Scan names the
+ * file exactly as the subject line should read, e.g.
+ * "Family Briefing — Wed 7 May 2026.txt").
+ * Body: the file's plain-text content, sent as-is.
+ * From: this account — the household forwarding address — so replies land
+ * back in the monitored inbox.
+ *
+ * The managed Drive connector sometimes materialises text uploads as
+ * Google Docs rather than plain files, so both types are read here.
+ * Anything else (an image dropped in the folder by mistake) is skipped
+ * with a log line, not sent and not renamed.
+ *
+ * Failure handling: a send that throws leaves the file un-renamed, so the
+ * next trigger run retries it. A rename that fails AFTER a successful send
+ * would mean a duplicate email next run — logged loudly for that reason,
+ * but not treated as fatal.
+ */
+function sendDigestOutbox() {
+  var folder = DriveApp.getFolderById(DIGEST_OUTBOX_FOLDER_ID);
+  var files = folder.getFiles();
+
+  while (files.hasNext()) {
+    var file = files.next();
+    var name = file.getName();
+
+    if (name.indexOf(DIGEST_SENT_PREFIX) === 0) continue;
+
+    var body;
+    try {
+      body = readTextContent_(file);
+    } catch (err) {
+      Logger.log('Digest outbox: cannot read "' + name + '" (' + err + ') — skipped.');
+      continue;
+    }
+
+    if (!body || !body.trim()) {
+      Logger.log('Digest outbox: "' + name + '" is empty — skipped, not renamed.');
+      continue;
+    }
+
+    var subject = name.replace(/\.[^.]+$/, '');
+
+    try {
+      GmailApp.sendEmail(DIGEST_RECIPIENTS.join(','), subject, body);
+    } catch (err) {
+      Logger.log('Digest outbox: send failed for "' + name + '": ' + err + ' — will retry next run.');
+      continue;
+    }
+
+    try {
+      file.setName(DIGEST_SENT_PREFIX + name);
+    } catch (err) {
+      Logger.log(
+        'Digest outbox: SENT but rename failed for "' + name + '": ' + err +
+        ' — next run will re-send this file. Rename it manually in Drive to stop that.'
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Returns the text content of a Drive file, handling both plain files
+ * (read directly from the blob) and Google Docs (which have no raw blob
+ * content — the body text is extracted via DocumentApp instead).
+ */
+function readTextContent_(file) {
+  if (file.getMimeType() === 'application/vnd.google-apps.document') {
+    return DocumentApp.openById(file.getId()).getBody().getText();
+  }
+  return file.getBlob().getDataAsString();
+}
 
 /**
  * Saves one attachment to the landing-zone folder. The source messageId is
@@ -231,16 +341,20 @@ function messageHasLabel_(message, labelName) {
 // ---------------------------------------------------------------------------
 
 /**
- * Creates the time-based trigger that runs fileAttachmentsToDrive() on the
- * Phase-1 schedule. Run this once from the Apps Script editor (select this
- * function in the toolbar dropdown, click Run) after filling in the config
- * above. Safe to re-run — it removes any existing trigger for this
- * function first, so it never creates duplicates.
+ * Creates the time-based triggers that run fileAttachmentsToDrive() and
+ * sendDigestOutbox() on their schedules. Run this once from the Apps
+ * Script editor (select this function in the toolbar dropdown, click Run)
+ * after filling in the config above. Safe to re-run — it removes any
+ * existing triggers for these functions first, so it never creates
+ * duplicates. Re-run it (and re-authorize when prompted) after pasting in
+ * a newer version of this script: the digest job needs Gmail-send and
+ * Docs scopes the original filing-only version never asked for.
  */
 function setUpTrigger() {
+  var handlers = ['fileAttachmentsToDrive', 'sendDigestOutbox'];
   var triggers = ScriptApp.getProjectTriggers();
   for (var i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'fileAttachmentsToDrive') {
+    if (handlers.indexOf(triggers[i].getHandlerFunction()) !== -1) {
       ScriptApp.deleteTrigger(triggers[i]);
     }
   }
@@ -254,5 +368,17 @@ function setUpTrigger() {
     .everyMinutes(30)
     .create();
 
-  Logger.log('Trigger created: fileAttachmentsToDrive runs every 30 minutes.');
+  // Every 10 minutes — an empty-outbox pass costs ~1 second, and the
+  // tighter cadence means the 5am digest lands in the parents' inboxes
+  // within minutes of the Morning Scan writing it, well before the 7am
+  // calendar surface.
+  ScriptApp.newTrigger('sendDigestOutbox')
+    .timeBased()
+    .everyMinutes(10)
+    .create();
+
+  Logger.log(
+    'Triggers created: fileAttachmentsToDrive every 30 minutes, ' +
+    'sendDigestOutbox every 10 minutes.'
+  );
 }
