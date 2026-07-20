@@ -26,10 +26,10 @@ This file names every agent in the system, defines what it does, when it runs, a
 | Input type | What Dispatch does |
 |---|---|
 | Invoice / bill / fee | Vendor lookup → extract fields → duplicate check → log to Household Tracker → create Google Calendar reminder |
-| Receipt / payment confirmation | Log as Paid → update Payment Method and Card Used in Household Tracker |
+| Receipt / payment confirmation | Update Household Tracker row Status → Paid → create a Payments database row with Payment Method and Card Used |
 | School notice / schedule change | Match against the Schedule database (self-resolution.md SR5) → update Kids calendar → notify affected pickup caregivers |
 | Registration / form deadline | Log to Household Tracker as Form/Admin → create calendar reminder |
-| Document (contract, permit, certificate) | File locally with timestamp → flag: Document Vault not yet active |
+| Document (contract, permit, certificate) | Route to Document Vault workflow → classify, file to Google Drive, log Documents database row |
 
 **Instructions:** `skills/dispatch/dispatch.template.md` — fill with client values, remove comment lines, paste into Claude app project Instructions field. Upload `variables.md` and all `context/` files as project knowledge.
 
@@ -46,20 +46,24 @@ This file names every agent in the system, defines what it does, when it runs, a
 - Manually: client forwards or pastes an email into Dispatch
 
 **Tasks:**
-- Connect to the household forwarding inbox
-- Retrieve all unread emails
-- For each email: parse sender, subject, body, and any PDF attachments
-- Classify (Payment, Reminder, Receipt, Renewal, Form/Admin, Schedule Change, Statement, Junk, Unknown)
+- Connect to the household forwarding inbox via the managed Gmail connector, retrieve all unread emails
+- For each email with an attachment: find the file already filed to Drive by the client's own
+  Gmail-to-Drive Apps Script (`tools/gmail-to-drive/` — runs on its own schedule ahead of this
+  scan); read PDFs directly, and images via their OCR'd companion Doc (a managed connector cannot
+  read an image's content directly)
+- Classify (Payment, Receipt, Renewal, Form/Admin, Schedule Change, Statement, Document, Junk, Unknown)
+- For Document type: route to the Document Vault workflow instead of the Household Tracker pipeline
 - Vendor lookup and match
 - Duplicate check against Household Tracker
-- Log to Notion Household Tracker
-- Infer household member and link the row
-- Save email as PDF to Google Drive
-- Create Google Calendar reminder (Payment, Renewal, Form/Admin, Reminder types only)
+- Log to Notion Household Tracker; infer household member and link the row
+- Link the Drive-filed attachment as Source File on the Tracker row (falls back to an emailed HTML
+  export if no attachment was found)
+- Create Google Calendar reminder (Payment, Renewal, Form/Admin types)
 - Reconcile bank/CC statements against pending Tracker rows → create Payments rows
+- Check recurring bills' calendar events still exist; flag Needs Family Input if one's gone missing
 - Mark email as read
 - Run document expiry pass (see Document Watch below)
-- Build and send daily Family Briefing digest (Notion Dashboard + Google Calendar + email)
+- Build and deliver daily Family Briefing digest (Notion Dashboard + Google Calendar + email — the email leg goes via the digest outbox: the scan writes a file to DRIVE_DIGEST_OUTBOX_FOLDER and the client's Apps Script sends it, since the managed Gmail connector can draft but not send)
 
 **Instructions:** `skills/morning-scan/morning-scan.template.md` — fill with client values during onboarding, install as scheduled task on client's Claude Desktop.
 
@@ -138,7 +142,7 @@ This file names every agent in the system, defines what it does, when it runs, a
 These are not standalone agents — they are called by other agents.
 
 ### Vendor Lookup
-Called by Dispatch and Morning Scan before logging any payment, renewal, or receipt. Matches the extracted sender name to the canonical vendor in the Vendor Table. Returns the canonical name, UEN, payment link, typical amount, and preferred card. Halts if no match is found.
+Called by Dispatch and Morning Scan before logging any payment, renewal, or receipt. Matches the extracted sender name to the canonical vendor in Vendors. Returns the canonical name, UEN, payment link, typical amount, and preferred card. Halts if no match is found.
 
 **Instructions:** `context/vendor-lookup.md`
 
@@ -146,6 +150,15 @@ Called by Dispatch and Morning Scan before logging any payment, renewal, or rece
 Called by Dispatch at the start of every WhatsApp or shared-input session. Classifies each item into a domain (Money Management, Family Ops, Document Vault, Phase 2), then routes to the appropriate workflow. Handles multi-item inputs by classifying each item independently.
 
 **Instructions:** `context/triage-logic.md`
+
+### Calendar Reconciliation
+Detects when a recurring bill's Google Calendar event has disappeared — the strongest signal a
+subscription was cancelled outside Dispatch. Called by Morning Scan (detection, Step 8A) and by
+Dispatch (resolution, when the client answers the resulting Needs You question). On confirmed
+cancellation, updates both the Household Tracker row and the linked Vendor row's Status from
+Active to Cancelled.
+
+**Instructions:** `context/calendar-reconciliation.md`
 
 ---
 

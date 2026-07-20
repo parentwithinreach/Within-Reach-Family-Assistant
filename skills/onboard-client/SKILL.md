@@ -52,7 +52,7 @@ where PROJECT_ROOT is the root of this repository (the folder containing this SK
     - Dashboard page ID (this one *is* a raw page ID, not a data source — Notion pages don't have a
       collection:// form the same way databases do)
     - Household Tracker
-    - Vendor Table
+    - Vendors
     - Household Members
     - Documents
     - Insurance Policies
@@ -134,6 +134,7 @@ Next steps:
        - context/member-expiry.md
        - context/document-vault-workflow.md
        - context/self-resolution.md
+       - context/calendar-reconciliation.md
   3. Connect Notion, Google Calendar, Gmail, and Drive in the Claude app using the client's own
      account (managed connectors — Settings → Connectors. No GCP project or credentials needed.)
   4. Install the Gmail-to-Drive Apps Script (tools/gmail-to-drive/) in the client's Google account
@@ -154,4 +155,4 @@ Next steps:
 - Do not guess any value. If the operator doesn't know, leave the template placeholder and flag it.
 - If the operator says "standard" or "same as before", use the template defaults.
 - Write files to `clients/[Dashboard Name] — [Month] [Year]/` inside this repo — not anywhere else.
-- If CLIENT_WORKSPACE_FOLDER already contains a variables.md, warn before overwriting: `⚠ [file] already exists at this path. Overwrite?`
+- If `clients/[Dashboard Name] — [Month] [Year]/` already contains a variables.md, warn before overwriting: `⚠ [file] already exists at this path. Overwrite?`

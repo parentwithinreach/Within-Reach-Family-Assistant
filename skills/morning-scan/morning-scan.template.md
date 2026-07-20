@@ -9,7 +9,7 @@
 #
 # VARIABLE SOURCES:
 # - [DASHBOARD_NAME], [DASHBOARD_PAGE_ID], [*_DATABASE_URL], [CALENDAR_*], [PARENT*_EMAIL],
-#   [EMAIL_FORWARDING_ADDRESS] → from variables.md
+#   [EMAIL_FORWARDING_ADDRESS], [DRIVE_DIGEST_OUTBOX_FOLDER] → from variables.md
 # - [PARENT1_NAME], [PARENT2_NAME] → from the onboarding interview (generation-time only —
 #   these two rarely change; household composition beyond this is read live from Notion, not
 #   filled in here — see "Member colours" below)
@@ -21,7 +21,7 @@
 
 ---
 name: Morning Scan
-description: Reads the household's Gmail forwarding inbox, classifies each unread email, writes correctly to the Notion catalogue (14 databases) and Google Calendar (4 sub-calendars), reconciles GIRO charges from credit card or bank statements against pending bills, runs a document expiry pass, and produces a daily Family Briefing digest. Designed for the [DASHBOARD_NAME] workspace.
+description: Reads the household's Gmail forwarding inbox, classifies each unread email, writes correctly to the Notion catalogue (14 databases) and Google Calendar (4 sub-calendars), reconciles GIRO charges from credit card or bank statements against pending bills, checks recurring bills' calendar events for signs of cancellation, runs a document expiry pass, and produces a daily Family Briefing digest. Designed for the [DASHBOARD_NAME] workspace.
 ---
 
 # Morning Scan
@@ -364,7 +364,23 @@ When an email is classified as `Statement`:
      - Update Tracker row: `Status = Paid`
    - If multiple Tracker matches: pick closest by date, log others in operator log
    - If no match: write to operator log as "Unmatched statement charge: [payee] [amount] [date]" — do not create Tracker or Payments rows for unknown one-off charges (to avoid noise)
-4. Save the statement PDF to Drive at `/[CLIENT_WORKSPACE_FOLDER]/Statements/[YYYY]/[MM]/[YYYY-MM-DD] [card or bank] statement.pdf` and link as Source File on the Payments row.
+4. The statement PDF is already sitting in `DRIVE_INVOICES_FOLDER` — filed there by the Apps Script
+   in Step 1, the same as any other email attachment. No re-upload needed: get its Drive URL via
+   the managed Drive connector (`get_file_metadata`) and link it as Source File on the Payments row
+   (same mechanism as Step 6's Priority 1).
+
+---
+
+### Step 8A — Calendar reconciliation check
+
+Independent of email content; runs on every morning scan, after statement reconciliation.
+
+Read `context/calendar-reconciliation.md` and execute Step C1 (Detect). In short: for every
+Household Tracker row with a recurring `Recurrence`, `Status = Pending`, and a `Calendar Event ID`,
+confirm the calendar event still exists. If it's gone, this is the strongest signal the family
+already cancelled the subscription in their own calendar without telling Dispatch — flag it as
+`Needs Family Input` rather than assuming cancellation. Never update the Vendor DB from this step
+directly; that only happens once the family confirms (Step C2, handled by Dispatch).
 
 ---
 
@@ -395,12 +411,24 @@ Compose the **Family Briefing** for today's date (Singapore time):
   · [event from School Calendar Events DB if today]
 
 ❓ NEEDS YOU (n)
-─ For every Tracker row where Status=Needs Family Input:
-  · [Bill] — [Question for Family] [link]
-─ For every Insurance row where Status=Needs Family Input:
-  · [Policy Name] — [Question] [link]
-─ For every Document row where Status=Needs Family Input:
-  · [Document Name] — [Question] [link]
+─ For every row where Status=Needs Family Input, across every client-facing database in the
+  catalogue (kept in sync with the `Needs Family Input` invariant in
+  setup/notion-database-build.md — a new client-facing database is not exempt from this list):
+  · Household Tracker — [Bill] — [Question for Family] [link]
+  · Documents — [Document Name] — [Question for Family] [link]
+  · Insurance Policies — [Policy Name] — [Question for Family] [link]
+  · Schedule — [Activity] — [Question for Family] [link]
+  · Medical Records — [Record] — [Question for Family] [link]
+  · Vendors — [Vendor Name] — [Question for Family] [link]
+  · Household Members — [Full Name] — [Question for Family] [link]
+  · Payments — [Payment ID] — [Question for Family] [link]
+  · School Calendar Events — [Event] — [Question for Family] [link]
+  · Household Essentials — [Item Name] — [Question for Family] [link]
+  · Stores — [Store Name] — [Question for Family] [link]
+  · Vehicle Schedule — [Vehicle] — [Question for Family] [link]
+  · Gift Tracker — [Item Name] — [Question for Family] [link]
+  Only print the databases that actually have a matching row today — an empty database is not
+  listed, so `n` in the header is the true total count across all thirteen, not just Tracker's.
 
 📅 COMING UP (next 7 days)
 ─ Bills:
@@ -424,7 +452,7 @@ Next briefing: tomorrow 5am.
 To answer a Needs You question: open Dispatch → paste the item → reply.
 ```
 
-**Sticky rule for Needs You:** include every row with `Status = Needs Family Input` regardless of when it was created. The section persists across days until the family resolves it (changes the row's status). This means yesterday's unresolved questions still appear today.
+**Sticky rule for Needs You:** include every row with `Status = Needs Family Input` regardless of when it was created, stacked across **all thirteen client-facing databases** — every database in the catalogue except Renewal Procedures, which is operator-only. The section persists across days until the family resolves it (changes the row's status). This means yesterday's unresolved questions still appear today.
 
 ---
 
@@ -443,10 +471,26 @@ To answer a Needs You question: open Dispatch → paste the item → reply.
 
 If a Family Briefing event for today already exists: update it instead of creating a new one.
 
-**C. Email digest** — Send to [PARENT1_NAME] (`[PARENT1_EMAIL]`) and [PARENT2_NAME] (`[PARENT2_EMAIL]`):
-- Subject: `Family Briefing — [Day] [Date]` (e.g. "Family Briefing — Wed 7 May 2026")
-- Body: the digest, formatted as plain text with the section emojis
-- From: `[EMAIL_FORWARDING_ADDRESS]`
+**C. Email digest** — delivered to [PARENT1_NAME] (`[PARENT1_EMAIL]`) and [PARENT2_NAME]
+(`[PARENT2_EMAIL]`) **via the digest outbox**, not sent directly. The managed Gmail connector can
+create drafts but cannot send, so the actual send is done by the client-owned Apps Script
+(`tools/gmail-to-drive/`, `sendDigestOutbox()` — runs every 10 minutes, recipients configured
+there as `DIGEST_RECIPIENTS`):
+
+1. Write the digest as a plain-text file to `[DRIVE_DIGEST_OUTBOX_FOLDER]` via the managed Drive
+   connector (`create_file`):
+   - `title`: `Family Briefing — [Day] [Date].txt` (e.g. `Family Briefing — Wed 7 May 2026.txt`)
+     — the Apps Script uses the filename minus extension as the email subject, so name it exactly
+     as the subject should read
+   - `parentId`: `[DRIVE_DIGEST_OUTBOX_FOLDER]`
+   - `textContent`: the full digest as plain text with the section emojis; `contentMimeType`: text/plain
+2. The Apps Script picks the file up within 10 minutes, emails it from `[EMAIL_FORWARDING_ADDRESS]`
+   to both parents, and renames the file with a `[SENT] ` prefix. Do not wait for or verify the
+   send — writing the file completes this surface.
+3. **Re-run in the same day:** write a new file anyway (the connector has no update tool). The
+   parents receive a second, superseding briefing email — intended behaviour for a manual re-run.
+4. **Drive unavailable:** the email surface is skipped for today. Log to operator log:
+   `digest_outbox_unavailable: email digest not delivered [date]`. Surfaces A and B still stand.
 
 ---
 
@@ -458,7 +502,7 @@ For each email successfully processed: mark as read in Gmail. For emails that er
 
 ## Output behaviour
 
-- **Triggered manually** ("run morning scan"): output a one-line summary in chat plus a list of items processed (one line each), then "✅ Digest written to Dashboard, Calendar, Email."
+- **Triggered manually** ("run morning scan"): output a one-line summary in chat plus a list of items processed (one line each), then "✅ Digest written to Dashboard, Calendar, and the email outbox (parents receive it within 10 minutes)."
 - **Scheduled 5am**: silent in chat. Family sees the result via the three digest surfaces.
 
 ---
@@ -471,7 +515,10 @@ For each email successfully processed: mark as read in Gmail. For emails that er
 - **Calendar API error**: write Tracker row anyway, leave `Calendar Event ID` blank, log to operator log
 - **Drive API error saving PDF**: write Tracker row with `Source File` blank, paste full email body into `Notes`, log to operator log
 - **Gmail empty**: skip to Step 8 (still run document expiry + digest)
-- **Total failure**: write a single email to [PARENT1_NAME] + [PARENT2_NAME]: "Morning scan failed — see operator log."
+- **Total failure**: write a single plain-text file to `[DRIVE_DIGEST_OUTBOX_FOLDER]` named
+  `Family Briefing — [Day] [Date] — SCAN FAILED.txt`, body: "Morning scan failed — see operator
+  log." The Apps Script emails it to both parents like any digest. If even the outbox write
+  fails, log to operator log only — there is no remaining channel to the family.
 
 ---
 
@@ -501,4 +548,4 @@ Examples:
 - `2026-05-07T05:17:10Z [[DASHBOARD_NAME]] attachment_pending: messageId=18f3a2b1c4d5 — no Drive file found in DRIVE_INVOICES_FOLDER matching this message ID. Apps Script likely hasn't run yet. Skipped this run, will retry next scan.`
 - `2026-05-07T05:18:44Z [[DASHBOARD_NAME]] attachment_unreadable: messageId=18f3a2b1c4d5 — filed Drive file found but read_file_content returned an error. Fell back to email body.`
 
-(Operator log structure to be built in Nikki's operator Notion separately. For now, prepend operator log entries to the bottom of the digest email so they're visible.)
+(Operator log structure to be built in Nikki's operator Notion separately. For now, append operator log entries to the bottom of the digest text before writing the Step 11C outbox file, so they arrive in the emailed briefing and stay visible.)

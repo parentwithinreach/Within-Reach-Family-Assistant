@@ -24,9 +24,10 @@ If a single message contains multiple distinct items (e.g. a bill and a schedule
 |---|---|
 | **Money Management** | Invoice, bill, fee, payment due, amount, UEN, PayNow, overdue, receipt, renewal notice, subscription, term fee, balance, outstanding |
 | **Family Ops** | Schedule, class time, pickup, cancellation, venue change, postponed, rescheduled, holiday, school notice, activity update, excursion, event, meeting, registration deadline |
-| **Document Vault** | Contract, insurance policy, certificate, passport, IC, NRIC, FIN, warranty, permit, tenancy agreement, letter of offer, medical report, legal document |
+| **Document Vault** | Contract, insurance policy, certificate, passport, IC, NRIC, FIN, warranty, permit, tenancy agreement, letter of offer, medical report, vaccination record, discharge summary, lab result, referral letter, legal document |
 | **Asset Intelligence** *(Phase 2)* | Bank statement, investment portfolio, CPF, property valuation, dividend, fund statement, stock |
 | **Points & Miles** *(Phase 2)* | Credit card statement, miles balance, points balance, card spend, rewards, cashback, redemption |
+
 
 When signals from two domains appear in the same item, use the highest-stakes domain:
 - Money Management > Family Ops (a class with a fee attached is Money Management + Family Ops)
@@ -63,8 +64,8 @@ Once classified, route to the appropriate workflow:
 | **Money Management** | Execute whatsapp-workflow.md (Steps 2–8). Vendor lookup applies. |
 | **Family Ops** | Execute whatsapp-workflow.md (Steps 2–8). Classify as Schedule Change or Form/Admin. Run Step T5 below to determine which calendars and members to notify. |
 | **Document Vault** | Read context/document-vault-workflow.md and execute Steps 1–8 (intake mode). |
-| **Asset Intelligence** | Phase 2. File to CLIENT_WORKSPACE_FOLDER. Flag: `⚠ Looks like a financial statement — Asset Intelligence module coming soon. Filed locally as [filename].` |
-| **Points & Miles** | Phase 2. File to CLIENT_WORKSPACE_FOLDER. Flag: `⚠ Looks like a card or points statement — Points & Miles module coming soon. Filed locally as [filename].` |
+| **Asset Intelligence** | Phase 2. File to DRIVE_INVOICES_FOLDER (same landing zone as every other filed attachment — see `context/whatsapp-workflow.md` Step 6a). Flag: `⚠ Looks like a financial statement — Asset Intelligence module coming soon. Filed to Drive as [filename].` |
+| **Points & Miles** | Phase 2. File to DRIVE_INVOICES_FOLDER (same landing zone as every other filed attachment — see `context/whatsapp-workflow.md` Step 6a). Flag: `⚠ Looks like a card or points statement — Points & Miles module coming soon. Filed to Drive as [filename].` |
 
 ---
 

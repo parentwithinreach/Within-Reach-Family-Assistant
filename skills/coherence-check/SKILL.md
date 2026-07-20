@@ -15,7 +15,7 @@ Read every file listed in the checklist below in full before drawing any conclus
 1. `setup/notion-database-build.md` — canonical list of databases, schemas, and build order.
    Household composition (members, activities) has no separate template — Household Members and
    Schedule in this file are the canonical structure; there is no household.md/household.template.md
-   to read. If either is found anywhere in the repo, flag it under CHECK 8's retired-reference logic
+   to read. If either is found anywhere in the repo, flag it under CHECK 9's retired-reference logic
    (same treatment as a stale self-hosted server reference — a sign of drift, not a file to read).
 2. `variables.template.md` — canonical list of variable names and database names
 
@@ -200,6 +200,66 @@ version.
 
 Also flag cases where the same tool is referred to by two different names across files.
 
+---
+
+### CHECK 9 — Database wiring
+
+Every `*_DATABASE` / `*_DATABASE_URL` variable in `variables.template.md` must be read from or
+written to by at least one workflow step in a context file, skill, or prompt. An appearance in a
+URL/data-source lookup table (e.g. morning-scan's Notion data sources table) or a variables table
+does **not** count as wiring — those name the database without giving any workflow a reason to
+touch it. The intake pipeline routes only to destinations a workflow declares, so an unwired
+database can never receive a row no matter how complete its schema is.
+
+For each database variable:
+1. Search all `context/*.md`, `skills/**/*.md`, and `prompts/**/*.md` for the variable name.
+2. Discard hits that are lookup-table rows or variables-table listings.
+3. If no remaining hit queries, creates, or updates rows in that database: flag it as an orphan.
+
+```
+[ORPHANED DATABASE] MEDICAL_DATABASE is defined in variables.template.md but no workflow reads
+or writes it — it appears only in morning-scan's data sources table.
+Proposed fix: wire it into the relevant workflow (routing branch + schema-exact property names
+from notion-database-build.md), or remove it from variables.template.md and the build doc until
+a workflow exists for it.
+```
+
+Known partial case to watch: a database that is *read* somewhere but *written* nowhere (or vice
+versa) is half-wired — flag it with a note saying which direction is missing.
+
+---
+
+### CHECK 10 — Needs Family Input coverage
+
+Every client-facing database (all fourteen in `notion-database-build.md` except Renewal
+Procedures, which is explicitly operator-only) must carry a `Needs Family Input` option on its
+`Status` select and a `Question for Family` text field — this is the mechanism that lets any
+database, not just Household Tracker, surface something to the family. A database missing either
+field can silently swallow an ambiguity a workflow tries to flag on it.
+
+For each of the thirteen client-facing databases:
+1. Confirm its schema in `notion-database-build.md` includes both a `Needs Family Input` status
+   option and a `Question for Family` field.
+2. Confirm it has a "Needs Input" view listed under its "Views to create" table.
+3. Confirm it appears in the dashboard's ❓ Needs You stacked-view list (Section 2) in
+   `notion-database-build.md`.
+4. Confirm it appears in the NEEDS YOU digest list in `skills/morning-scan/morning-scan.template.md` Step 10.
+
+Flag any database missing any of the four:
+```
+[NEEDS-YOU GAP] Gift Tracker has a `Needs Family Input` Status option but no matching bullet in
+morning-scan.template.md Step 10's NEEDS YOU section — a flagged Gift Tracker row would never
+reach the family.
+Proposed fix: add the Gift Tracker line to Step 10's digest list.
+```
+
+This check exists because the coverage was originally hardcoded to five databases (Household
+Tracker, Insurance Policies, Documents, Schedule, Medical Records) before being generalised to all
+thirteen — re-run this check after any new client-facing database is added, since nothing else in
+the pipeline enforces the invariant automatically.
+
+---
+
 **Retired-server check (post-migration):** the assistant's Google integration runs entirely on
 Claude Desktop's managed connectors (Gmail, Calendar, Drive — client's own account) plus a
 client-owned Apps Script (`tools/gmail-to-drive/`) for filing email attachments. There is no
@@ -257,6 +317,12 @@ After completing all reads and checks, produce the full Discrepancy Report:
 [numbered list]
 
 ### TOOL NAME MISMATCH (n findings)
+[numbered list]
+
+### ORPHANED DATABASE (n findings)
+[numbered list]
+
+### NEEDS-YOU GAP (n findings)
 [numbered list]
 
 ---

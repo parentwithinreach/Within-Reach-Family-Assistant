@@ -2,6 +2,135 @@
 
 ---
 
+## 2026-07-20 (session 12)
+
+### 1. Needs Family Input generalised from 5 databases to all 13 client-facing databases
+
+**Problem:** the "Needs You" mechanism — a `Status = Needs Family Input` + `Question for Family`
+pair that lets a workflow flag a row for the family instead of guessing — only existed on
+Household Tracker, Documents, Insurance Policies, Schedule, and Medical Records. The Family
+Briefing digest and the Notion dashboard's ❓ Needs You section only ever looked at those five, even
+though nothing about the mechanism is Tracker-specific — any database can hit an ambiguity a
+workflow needs to surface.
+
+**Changes:**
+- `setup/notion-database-build.md` — added `Needs Family Input` (Status) + `Question for Family`
+  (Text) + a "Needs Input" view to the eight databases missing them: Household Members, Vendors,
+  Stores, Payments, School Calendar Events, Household Essentials, Vehicle Schedule, Gift Tracker.
+  Documented the invariant explicitly: every client-facing database (all fourteen except Renewal
+  Procedures, which is operator-only) must carry both fields. Dashboard Section 2's ❓ Needs You
+  callout rewritten to stack one filtered view per database (13 total, collapsed by default)
+  instead of a single Household Tracker embed.
+- `skills/morning-scan/morning-scan.template.md` Step 10 — NEEDS YOU digest section rewritten to
+  enumerate all 13 databases by name instead of the previous hardcoded 5.
+- `skills/coherence-check/SKILL.md` — added CHECK 10, which audits that every client-facing
+  database has the status option, the view, the dashboard slot, and the digest line — so this
+  can't silently regress to "5 databases" again the way it apparently already had.
+
+### 2. New shared utility: Calendar Reconciliation
+
+**Problem:** no mechanism existed to detect when a family cancels a recurring subscription by
+deleting its calendar event directly, rather than telling the assistant — the Vendor row would
+stay `Active` indefinitely.
+
+**Changes:** new `context/calendar-reconciliation.md`. Morning Scan gained Step 8A: for every
+recurring Household Tracker row still `Pending` with a `Calendar Event ID`, confirm the event still
+exists; if not, flag `Needs Family Input` rather than assuming cancellation. Dispatch's "Answer a
+Needs You question" command gained explicit handling for the resulting question — confirmed
+cancellation flips both the Tracker row and the linked Vendor row's Status to `Cancelled`; "deleted
+by mistake" restores the calendar event. Wired into every place a shared context file needs
+registering: `CLAUDE.md` session-start reads, the two project-knowledge upload-list duplicates
+(`skills/onboard-client/SKILL.md`, `setup/operator-project-instructions.md`), and `setup/agents.md`'s
+Utility Functions section. Scoped deliberately to Household Tracker only — Schedule already has its
+own cancellation path via `triage-logic.md` Step T5.
+
+### 3. Fixed a live PII exposure risk: `clients/` was never gitignored
+
+**Problem:** `clients/[Dashboard Name] — [Month] [Year]/` holds real client PII (parent names,
+email forwarding address, Notion collection URLs) but `.gitignore` only ever excluded bare
+`variables.md`, not the `dispatch-instructions.md` / `morning-scan-instructions.md` files generated
+alongside it, nor the `clients/` directory itself. One `git add -A` from committing client PII to
+the shared repo. A fix for this had already been written and tested in an abandoned worktree
+(`claude/laughing-chebyshev-3dde1a`, commit 82ca5f0) but never merged.
+
+**Changes:** `.gitignore` — added `/clients/`, removed the stale non-matching `client-config/`
+entry that predated the actual folder name.
+
+### 4. Reconciled three worktrees' worth of stale-architecture cleanup into main
+
+**Problem:** three abandoned worktrees (`claude/confident-poincare-5b666e`,
+`claude/trusting-bartik-621d65`, `claude/exciting-lewin-1fc071`) each independently found and fixed
+pieces of the same underlying issue — `README.md`, `setup/operator-runbook.md`, `setup/agents.md`,
+`context/triage-logic.md`, `variables.template.md`, and `skills/onboard-client/SKILL.md` still
+described the retired per-client Google-Drive-folder-plus-git-clone onboarding model instead of the
+current shared-repo-plus-`clients/`-folder model, and `setup/agents.md` still claimed Document
+Vault "not yet active" though it's been live since session 11. None of the three were complete or
+mutually consistent on their own (two independently deleted `setup/onboarding-guide.md` and rewrote
+overlapping sections of `README.md`/`operator-runbook.md` differently; none accounted for the
+digest-outbox work that had landed on `operator-runbook.md` in the meantime).
+
+**Changes — synthesised from all three, reconciled against current main, nothing merged
+mechanically:**
+- `setup/operator-runbook.md` — full rewrite. Steps 1–2 (create Drive folder, `git clone`) removed;
+  replaced with `git pull` + `/onboard-client` Round 1. Every step fully renumbered 1–19 (previously
+  had three colliding step numbers — two different "Step 4"s, "Step 11"s, and "Step 13"s). Added
+  Step 13 (`/onboard-client` Round 2 + file generation, placed after the Notion build and
+  calendar/email steps it depends on). Step 15 (Claude project setup) rewritten around pasting
+  `dispatch-instructions.md` into Project Instructions and uploading the nine knowledge files,
+  instead of pointing a Desktop project at a Google Drive folder that no longer exists. Fixed the
+  post-onboarding checklist's "All three test runs passed" (the body has always had four numbered
+  tests). All digest-outbox content added since this file was last touched (Step 11's five config
+  values, `DRIVE_DIGEST_OUTBOX_FOLDER`, Test 3) preserved verbatim, just renumbered in place.
+- `README.md` — "What it does" table, file structure, "Deploying a new client", "Pushing an
+  update", and "Tech stack" rewritten to match the current architecture (14 databases, Document
+  Vault live, shared repo + `clients/` folders, Apps Script Drive filing and digest sending, no
+  per-client Drive clone).
+- `setup/agents.md` — Dispatch's Document row corrected from "File locally with timestamp → flag:
+  Document Vault not yet active" (stale since session 11) to the real routing. Payment-confirmation
+  row corrected to reflect that it writes a Payments row, not nonexistent Household Tracker fields.
+  Morning Scan's task list brought in line with the current template (managed Gmail connector,
+  Apps-Script-filed attachments read via OCR companion Doc, Document-type routing).
+- `setup/onboarding-guide.md` — deleted. A second, independently-drifted operator setup doc
+  (documented only 10 databases, a since-abandoned per-client Gmail-account model, flat-text
+  Household Members fields) fully superseded by `operator-runbook.md`, with no unique content.
+- `variables.template.md`, `context/triage-logic.md`, `skills/onboard-client/SKILL.md`,
+  `skills/morning-scan/morning-scan.template.md` — retired `CLIENT_WORKSPACE_FOLDER`, a leftover
+  variable from the same per-client-Drive-folder model ("full path to this folder on this
+  machine"). Removed from `variables.template.md` entirely; `triage-logic.md`'s two Phase-2 filing
+  placeholders repointed at `DRIVE_INVOICES_FOLDER` (the real landing zone every other attachment
+  already uses); `onboard-client/SKILL.md`'s overwrite-guard repointed at the real
+  `clients/[Dashboard Name] — [Month] [Year]/` path. Morning Scan's Step 8 (statement
+  reconciliation) had a genuine bug here, not just a stale variable name: it described saving a
+  statement PDF to a local filesystem path that hasn't existed since the session-11 Apps Script
+  migration — a statement PDF is an email attachment like any other, already sitting in
+  `DRIVE_INVOICES_FOLDER` by the time Step 8 runs. Fixed to fetch its existing Drive URL instead of
+  re-saving it, matching Step 6's pattern.
+- Naming regression fix: "Vendor Table" (a spelling standardised to "Vendors" back in an earlier
+  session per this changelog, since re-drifted) corrected again in `setup/agents.md`,
+  `skills/onboard-client/SKILL.md`, and `prompts/intake/excel-intake.md`.
+
+**Decision carried over from `trusting-bartik-621d65`, not re-litigated:** `tools/gmail-attachment-reader/`
+and `start-workspace-mcp.sh` stay on disk deliberately as a fallback, never referenced when
+onboarding a new client. Re-evaluate physical deletion once 4 clients are fully onboarded on the
+managed-connector architecture with none having used the retired servers — 1 onboarded
+(`clients/Pohsers — May 2026/`) as of this entry.
+
+### 5. Deleted `household.md` — orphaned, contradicted its own documented architecture
+
+**Problem:** `CLAUDE.md` has said "There is no household.md file to load" since session 11, and
+`skills/coherence-check/SKILL.md` already treats any household.md sighting as drift to flag — but
+the file itself was never actually removed from the repo root. Content audit (grepped the full repo
+for references) confirmed every field it carried is either duplicated by
+`setup/notion-database-build.md`'s schemas or superseded by `context/self-resolution.md` /
+`context/triage-logic.md` Step T5's live-query logic. One field — Helper departure alerts
+(`Departure Lead Time` minutes before an activity's `Start Time`) — is not implemented anywhere;
+flagged as an open gap (needs a real trigger point, e.g. a Morning Scan step) rather than silently
+dropped.
+
+**Changes:** `household.md` deleted.
+
+---
+
 ## 2026-07-14 (session 11)
 
 ### 1. Google integration migrated off self-hosted servers to managed connectors + client Apps Script

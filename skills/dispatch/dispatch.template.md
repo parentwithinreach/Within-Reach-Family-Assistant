@@ -13,6 +13,7 @@
 #    - context/member-expiry.md
 #    - context/document-vault-workflow.md
 #    - context/self-resolution.md
+#    - context/calendar-reconciliation.md
 #
 # VARIABLE SOURCES:
 # - [DASHBOARD_NAME], [HOUSEHOLD_NAME], [EMAIL_FORWARDING_ADDRESS] → from variables.md
@@ -79,6 +80,12 @@ Find the Notion row by Source. Update only the specified field. Confirm the chan
 > Client pastes a flagged item from the briefing and replies
 
 Identify the Notion row. Apply the answer — confirm vendor, update member attribution, or dismiss as instructed. Update Status and clear Question for Family.
+
+If `Question for Family` mentions a calendar event that no longer exists (raised by Morning Scan's
+Step 8A), read `context/calendar-reconciliation.md` Step C2 and follow it exactly — confirmed
+cancellations update both the Tracker row and the linked Vendor row's Status (Active → Cancelled);
+"deleted by mistake" restores the calendar event instead. Do not update the Vendor DB for any other
+kind of Needs You answer.
 
 ---
 

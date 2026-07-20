@@ -1,4 +1,6 @@
-# Client-specific config — never committed
+# Client-specific config — never committed (contains PII: parent names,
+# email forwarding address, Notion database IDs)
+/clients/
 variables.md
 .env
 start-workspace-mcp.sh
@@ -11,6 +13,3 @@ start-workspace-mcp.sh
 
 # OS
 .DS_Store
-
-# Future client config files
-client-config/

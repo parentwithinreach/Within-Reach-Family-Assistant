@@ -4,7 +4,6 @@
 # Fields marked (optional) can be left blank and filled later.
 
 HOUSEHOLD_NAME=                          # ⚠ REQUIRED — family surname or identifier
-CLIENT_WORKSPACE_FOLDER=                 # ⚠ REQUIRED — full path to this folder on this machine
 
 # ─── Notion database names ───────────────────────────────────────────────────
 # Exact names as they appear in Notion. Used as fallback if collection URLs are unavailable.
@@ -77,7 +76,9 @@ EMAIL_MODE=forwarding
 EMAIL_FORWARDING_ADDRESS=               # ⚠ REQUIRED for forwarding mode
 EMAIL_SEARCH_QUERY=invoice OR bill OR payment OR renewal OR "due date" is:unread
 
-# Parent email addresses — for daily digest delivery
+# Parent email addresses — for daily digest delivery. The actual send is done by the
+# client-owned Apps Script (tools/gmail-to-drive/), so these must match DIGEST_RECIPIENTS
+# in the client's Code.gs — keep the two in sync.
 PARENT1_EMAIL=
 PARENT2_EMAIL=                          # (optional — skip if single parent)
 
@@ -100,6 +101,14 @@ DRIVE_DOCUMENTS_FOLDER=                  # ⚠ REQUIRED — household documents 
                                          # Script doesn't classify); the assistant copies them here
                                          # during triage per context/document-vault-workflow.md Step 6.
                                          # Named: [Document Type] — [Holder] — exp [YYYY-MM].[ext]
+
+DRIVE_DIGEST_OUTBOX_FOLDER=              # ⚠ REQUIRED — digest outbox. The Morning Scan writes the
+                                         # daily Family Briefing here as a plain-text file (named
+                                         # exactly as the email subject, e.g. "Family Briefing —
+                                         # Wed 7 May 2026.txt"); the Apps Script emails any unsent
+                                         # file to the parents and renames it with a [SENT] prefix.
+                                         # Must match DIGEST_OUTBOX_FOLDER_ID in the client's
+                                         # tools/gmail-to-drive/Code.gs
 
 GMAIL_TO_DRIVE_LABEL=WR-Filed             # Gmail label the Apps Script applies once an email's
                                          # attachments are filed — must match FILED_LABEL_NAME in

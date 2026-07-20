@@ -162,7 +162,7 @@ Assign exactly one type. Use subject line as primary signal; fall back to body.
 | **Form / Admin** | Submission deadline, paperwork, registration |
 | **Schedule** | New class or event timetable establishing a recurring cadence (e.g. enrolment confirmation, term timetable) |
 | **Schedule Change** | Update, venue change, or cancellation to an existing schedule — no payment |
-| **Document** | A new or renewed identity, insurance, tenancy, or enrolment document delivered as an attachment (passport, IC/NRIC, work permit, insurance policy, tenancy agreement, enrolment letter, service contract). Not the same as an expiry *notice* about a document — a notice with no attached document is Renewal or Reminder instead, handled by `context/member-expiry.md`. |
+| **Document** | A new or renewed identity, insurance, tenancy, enrolment, or medical document delivered as an attachment (passport, IC/NRIC, work permit, insurance policy, tenancy agreement, enrolment letter, service contract, medical report, vaccination record, referral letter). Not the same as an expiry *notice* about a document — a notice with no attached document is Renewal or Reminder instead, handled by `context/member-expiry.md`. A clinic bill with an amount due and no report content is Payment, not Document. |
 
 If a single email contains both a schedule and a payment (e.g. an enrolment confirmation with fees), treat as two separate items: one Schedule, one Payment. Process each independently through the remaining steps.
 

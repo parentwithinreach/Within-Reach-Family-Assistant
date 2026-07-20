@@ -56,7 +56,7 @@ For each item, extract:
 - Which card they pay with if noted
 - Notes
 
-Output as a table ready to copy into the Notion Vendor Table.
+Output as a table ready to copy into the Notion Vendors database.
 Flag any entries where the vendor name is ambiguous or incomplete.
 
 STEP 2 — ACTIVITIES REFERENCE
@@ -84,7 +84,7 @@ Do not include anything that should be entered manually (personal information).
 ## After running
 
 1. Review vendor output with client — correct names, add aliases
-2. Copy vendor table into Notion Vendor Table
+2. Copy the extracted vendor table into the Notion Vendors database
 3. Enter activities directly into the Schedule database in Notion
 4. Address gaps report verbally with client
 

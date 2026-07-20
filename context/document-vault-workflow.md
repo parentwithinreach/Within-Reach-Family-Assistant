@@ -14,6 +14,8 @@ Read from variables.md before executing.
 | DOCUMENTS_DATABASE_URL | Collection URL for direct querying |
 | INSURANCE_DATABASE | Notion database name — insurance policies |
 | INSURANCE_DATABASE_URL | Collection URL |
+| MEDICAL_DATABASE | Notion database name — medical records (one row per visit or medical event) |
+| MEDICAL_DATABASE_URL | Collection URL |
 | MEMBERS_DATABASE_URL | For holder lookup and relation linking |
 | DRIVE_DOCUMENTS_FOLDER | Google Drive folder ID where documents are filed |
 | SENSITIVE_DOC_STORAGE | Where to store sensitive document numbers: `notion` (default), `skip`, or `redacted` |
@@ -74,6 +76,7 @@ Assign exactly one Document Type from the following list. Match to the select op
 | **LTVP** | "Long-Term Visit Pass", "LTVP" |
 | **FIN** | Foreign Identification Number card — standalone FIN document |
 | **Insurance Policy** | Policy schedule, certificate of insurance, coverage summary |
+| **Medical Record** | Referral letter, discharge summary, vaccination record, lab results, specialist report, medical certificate. *Not* a clinic bill with an amount due and no report content — that is Money Management (triage routes it to the Household Tracker), not a vault document. A document that is both (e.g. a specialist report with an attached invoice) is two items: Medical Record here, Payment via Money Management. |
 | **Tenancy Agreement** | Rental contract, lease agreement, landlord/tenant signatures |
 | **Enrolment Letter** | School acceptance, enrolment confirmation, student ID letter |
 | **Service Contract** | Maintenance contract, service agreement, SLA document |
@@ -238,6 +241,41 @@ If Document Type = Insurance Policy:
    Link the Documents row to this new Insurance Policies row via `Insurance Policy Link`.
 
 5. **If genuinely insufficient information to create a meaningful row** (e.g. can't determine even a Policy Name or Insurer): fall back to flagging — `⚠ Not enough information to create an Insurance Policies row — [what's missing]. File the document and add the policy manually.` This should be rare now that step 1 resolves the insurer independently of the policy row itself.
+
+**Medical Record cross-link:**
+If Document Type = Medical Record:
+
+1. **Resolve the Clinic as a Vendor first.** Read `context/vendor-lookup.md` and run Steps V1–V2 against the clinic/hospital/practitioner name on the document, same as any other vendor:
+   - Exact match: use the canonical Vendor row.
+   - No match: run Step V4 (new vendor protocol) to create one — Category = Medical. Do not leave the Clinic relation pointing at nothing.
+
+2. Query MEDICAL_DATABASE_URL for an existing row where Clinic matches (the resolved Vendor from step 1) and Date matches the visit/document date.
+
+3. **If found:** the visit is already logged — update that row rather than duplicating: set `Receipt` to the Drive URL from Step 6 if empty, append anything new the document adds to `Diagnosis / Notes`, write today's date to `Last Synced`.
+
+4. **If not found: create the Medical Records row** — do not just flag it. Extract what's stated in the document (leave blank if not present, never guess):
+
+   | Medical Records Property | Value |
+   |---|---|
+   | Record | `[Member first name] — [short descriptor] [YYYY-MM-DD]`, e.g. "Ethan — MMR vaccination 2026-06-01" |
+   | Member | From Step 3 — Holder (relation to Household Members) |
+   | Clinic | The resolved Vendor from step 1 |
+   | Date | Visit/issue date from the document |
+   | Type | Closest select option: Consultation / Vaccination / Specialist Referral / Emergency / Annual Check / Invoice / Dental / Other. If unclear, use Other |
+   | Diagnosis / Notes | Findings, diagnosis, or vaccine given — as stated |
+   | Amount | If stated |
+   | Insurance Claim | `Not Applicable` unless the document indicates a claim |
+   | Follow-up Date | If stated |
+   | Follow-up Notes | If stated |
+   | Receipt | Google Drive URL from Step 6 |
+   | Status | `Logged` |
+   | Last Synced | Today's date |
+
+5. **Cross-reference via Notes, not a relation:** the schema has no relation between the Documents and Medical Records databases. Append to the Documents row's Notes: `Medical Records entry: [Record title]`, and to the Medical Records row's Notes: `Filed in Documents: [Document Name]`.
+
+6. **If a Follow-up Date was set:** create a single event on that date on CALENDAR_MEDICAL, titled `Follow-up: [Record title]`, and write the returned event ID to the Medical Records row's `Calendar Event ID`. (Document Watch does not cover medical follow-ups — this is the only place the reminder gets created.)
+
+7. **If genuinely insufficient information to create a meaningful row** (e.g. can't determine even the member or the clinic): fall back to flagging — `⚠ Not enough information to create a Medical Records row — [what's missing]. Document filed; add the visit manually.`
 
 **Calendar Event IDs field:** leave blank — Document Watch (member-expiry.md) creates the expiry alerts automatically on the next 5am scan once the Expiry Date is set.
 

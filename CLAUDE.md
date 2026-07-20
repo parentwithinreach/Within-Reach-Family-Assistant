@@ -13,6 +13,7 @@ All context files, prompts, and variables are referenced relative to this path.
 5. Read context/vendor-lookup.md to load the vendor matching utility
 6. Read context/member-expiry.md to load the member expiry check utility
 7. Read context/self-resolution.md to load the pre-question DB sweep rules
+8. Read context/calendar-reconciliation.md to load the calendar-vs-vendor reconciliation rules
 
 Household composition (members, activities, notify preferences, pickup routing) lives entirely in
 the Household Members and Schedule Notion databases — queried live wherever a workflow needs it

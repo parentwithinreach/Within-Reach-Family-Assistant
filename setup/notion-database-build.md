@@ -8,6 +8,16 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 
 **Schema source of truth:** All schemas below are verified against the Lim Family demo workspace. Back-relations (fields that auto-appear in a DB when another DB links to it) are noted but do not need to be built manually.
 
+**Universal invariant — Needs Family Input:** every client-facing database (all fourteen except
+Renewal Procedures, which is operator-maintained and never shown to the client) must carry a
+`Needs Family Input` option on its `Status` select and a `Question for Family` text field. Any
+workflow touching any of these thirteen databases can flag a row this way — it is not limited to
+Household Tracker. This is what lets a genuinely new kind of ambiguity (a Vendor needing
+completion, a Gift Tracker entry with an unclear recipient, a Vehicle Schedule conflict) surface to
+the family the same way a bill does, without a workflow having to invent its own ad hoc flagging
+scheme. See `context/self-resolution.md` for when to set it and `skills/morning-scan/morning-scan.template.md`
+Step 10 for how it's collected into the daily digest.
+
 ---
 
 ## Build order and database names
@@ -60,10 +70,12 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Off Days | Multi-select | Mon, Tue, Wed, Thu, Fri, Sat, Sun — Helper-specific |
 | Pickup Days | Multi-select | Mon, Tue, Wed, Thu, Fri, Sat, Sun — Helper or grandparent: days they cover pickups |
 | Departure Lead Time | Number | Helper-specific: minutes before departure for prep alert |
+| Status | Select | Active, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input — e.g. ambiguous member match, conflicting Pickup Days |
 | Calendar Event IDs | Text | **Hidden** — school term events created on calendar |
 | Last Synced | Date | **Hidden** — last agent sync timestamp |
 
-**Back-relations (auto-created — do not build manually):** Activities (← Schedule), Bills & Obligations (← Household Tracker), Documents (← Documents), Payments Made (← Payments), Pickup Duties (← Schedule)
+**Back-relations (auto-created — do not build manually):** Activities (← Schedule), Bills & Obligations (← Household Tracker), Documents (← Documents), Medical Records (← Medical Records "Member"), Payments Made (← Payments), Pickup Duties (← Schedule)
 
 **Views to create after building the schema:**
 
@@ -74,6 +86,7 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Children | Table | Role = Child | Full Name A→Z | — |
 | Helpers | Table | Role = Helper | — | — |
 | Parents | Table | Role = Parent | — | — |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -84,7 +97,8 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Vendor Name | Title | |
 | Aliases | Text | One per line, lowercase OK. Used for fuzzy matching by agent. |
 | Category | Select | Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government, Helper Agency, Other |
-| Status | Select | Active, Cancelled, On Hold |
+| Status | Select | Active, Cancelled, On Hold, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input — e.g. incomplete new-vendor entry, partial match awaiting confirmation |
 | UEN/PayNow | Text | |
 | Payment Link | URL | |
 | Typical Amount | Number | |
@@ -97,7 +111,7 @@ Build all databases inside the same Notion page (the client's dashboard). Ask me
 | Address | Text | |
 | Website | URL | |
 | Notes | Text | For clinics: doctor name, specialty, opening hours, subsidy/panel info |
-| Expected Document Type | Multi-select | Insurance Policy, Enrolment Letter, Work Permit, Tenancy Agreement, Service Contract, None — what document the agent expects for this vendor type |
+| Expected Document Type | Multi-select | Insurance Policy, Medical Record, Enrolment Letter, Work Permit, Tenancy Agreement, Service Contract, None — what document the agent expects for this vendor type |
 | CCAs | Text | School-only |
 | Form Teacher | Text | School-only: Name + email |
 | Subject Teachers | Text | School-only: one per line, name + email |
@@ -133,6 +147,8 @@ One row per store or supplier used for household shopping. Linked to Household E
 | Address | Text | |
 | Preferred Branch | Text | |
 | Cart Sub-Agent | Checkbox | Whether a cart sub-agent is configured for this store |
+| Status | Select | Active, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input |
 | Notes | Text | |
 
 **Back-relations (auto-created):** Primary Store (← Household Essentials), Where to Buy (← Gift Tracker)
@@ -144,6 +160,7 @@ One row per store or supplier used for household shopping. Linked to Household E
 | All Stores | Table | — | Store Name A→Z | — |
 | By Type | Table | — | Store Name A→Z | Group by Type |
 | Recurring | Table | Purchase Tier = Recurring | Store Name A→Z | — |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -155,7 +172,7 @@ One row per document. Linked to Household Members.
 |---|---|---|
 | Document Name | Title | e.g. "Passport — Singapore" |
 | Holder | Relation | → Household Members |
-| Document Type | Select | Passport, IC/NRIC, Birth Certificate, Driving Licence, Work Permit, Employment Pass, S Pass, Dependent Pass, LTVP, FIN, Insurance Policy, Tenancy Agreement, Enrolment Letter, Service Contract, Other |
+| Document Type | Select | Passport, IC/NRIC, Birth Certificate, Driving Licence, Work Permit, Employment Pass, S Pass, Dependent Pass, LTVP, FIN, Insurance Policy, Medical Record, Tenancy Agreement, Enrolment Letter, Service Contract, Other |
 | Country | Text | |
 | Document Number | Text | Optional — sensitive numbers should live in 1Password instead |
 | Issue Date | Date | |
@@ -341,6 +358,7 @@ One row per visit or medical event. Links to Vendors and Insurance Policies.
 | Column | Type | Options / Notes |
 |---|---|---|
 | Record | Title | e.g. "Ethan — GP visit 2026-06-01" |
+| Member | Relation | → Household Members — dual (other side: "Medical Records" on Household Members). Required by the By Member view below and by the document-vault Medical Record branch |
 | Clinic | Relation | → Vendors |
 | Insurance Policy | Relation | → Insurance Policies |
 | Date | Date | |
@@ -388,6 +406,8 @@ One row per confirmed payment. Links to Household Tracker and Household Members.
 | Card Used | Text | For points tracking, e.g. "DBS Altitude Visa" |
 | Receipt | Files & Media | |
 | Bill Source File | Rollup | Relation: Bill → Target property: Source File (from Household Tracker) — auto-pulls original invoice |
+| Status | Select | Confirmed, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input — e.g. unclear who paid, ambiguous statement match |
 | Notes | Text | |
 
 **Views to create after building the schema:**
@@ -398,6 +418,7 @@ One row per confirmed payment. Links to Household Tracker and Household Members.
 | This Month | Table | Date Paid is this month | Date Paid desc | — |
 | By Card | Table | Payment Method = Credit Card | Date Paid desc | Group by Card Used |
 | By Method | Table | — | Date Paid desc | Group by Payment Method |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -413,6 +434,8 @@ One row per school event. Schools are stored as vendors in Vendors.
 | Start Date | Date | |
 | End Date | Date | Same as Start Date for single-day events |
 | Description | Text | |
+| Status | Select | Confirmed, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input — e.g. conflicting term dates from two sources |
 | Calendar Event ID | Text | **Hidden** |
 | Last Synced | Date | **Hidden** |
 
@@ -425,6 +448,7 @@ One row per school event. Schools are stored as vendors in Vendors.
 | Terms & Holidays | Table | Type = Term or Type = Holiday | Start Date | — |
 | Exams & Key Dates | Table | Type = Examination or Type = Sports Day or Type = Speech Day or Type = Parent Meeting | Start Date | — |
 | By School | Table | — | Start Date | Group by School |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -436,7 +460,8 @@ One row per regularly purchased item. Links to Stores.
 |---|---|---|
 | Item Name | Title | |
 | Category | Select | Fresh Food, Meat & Seafood, Dairy & Eggs, Bakery & Bread, Beverages, Pantry & Dry Goods, Snacks & Confectionery, Frozen Food, Personal Care, Health & Wellness, Household & Cleaning, Baby & Kids, Pet Care, Alcohol |
-| Status | Select | Regular, Due, Overdue, On Order, Paused |
+| Status | Select | Regular, Due, Overdue, On Order, Paused, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input — e.g. unclear brand/size preference, price alert needing a decision |
 | Primary Store | Relation | → Stores |
 | Alternate Stores | Text | |
 | Brand | Text | |
@@ -463,6 +488,7 @@ One row per regularly purchased item. Links to Stores.
 | Due / Overdue | Table | Status = Due or Status = Overdue | — | — |
 | On Order | Table | Status = On Order | — | — |
 | By Store | Table | — | Item Name A→Z | Group by Primary Store |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -485,6 +511,8 @@ One row per vehicle.
 | Saturday | Text | |
 | Sunday | Text | |
 | Exceptions / Notes | Text | One-off deviations from the weekly pattern |
+| Status | Select | Active, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input — e.g. two members claim the same vehicle on the same day |
 
 **Views to create after building the schema:**
 
@@ -492,6 +520,7 @@ One row per vehicle.
 |---|---|---|---|---|
 | All Vehicles | Table | — | Vehicle A→Z | — |
 | Available | Table | Currently Available = true | — | — |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -516,6 +545,8 @@ One row per gift idea or gift given/received. Links to Schedule (birthday events
 | In Stash | Checkbox | Item already purchased and stored |
 | Storage Location Photo | Files & Media | |
 | Gifting History | Text | Who received this gift and when |
+| Status | Select | Active, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input — e.g. unclear recipient or budget |
 | Notes | Text | |
 
 **Views to create after building the schema:**
@@ -526,6 +557,7 @@ One row per gift idea or gift given/received. Links to Schedule (birthday events
 | In Stash | Table | In Stash = true | — | — |
 | Outgoing | Table | Direction = Outgoing | — | Group by Recipient / Sender |
 | Incoming | Table | Direction = Incoming | — | — |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -559,7 +591,30 @@ Create a **2-column** layout. Each column contains a callout with a 💡 icon an
 **Left column callout — ❓ Needs You**
 Inside the callout, add the heading: `❓ Needs You`
 Subtext: `Anything where the agent processed something but needs a decision from you`
-Below the subtext, embed an **inline view of Household Tracker** filtered to: `Status = Needs Family Input`
+
+A Notion inline database view block is bound to a single data source, so this callout stacks one
+filtered view per database rather than a single combined view. Below the subtext, add a small text
+label followed by an inline view filtered to `Status = Needs Family Input`, repeated for every
+client-facing database (all fourteen except Renewal Procedures, which is operator-only and never
+shown here) — in this order:
+
+1. `Household Tracker` — inline view, filter `Status = Needs Family Input`
+2. `Documents` — inline view, filter `Status = Needs Family Input`
+3. `Insurance Policies` — inline view, filter `Status = Needs Family Input`
+4. `Schedule` — inline view, filter `Status = Needs Family Input`
+5. `Medical Records` — inline view, filter `Status = Needs Family Input`
+6. `Vendors` — inline view, filter `Status = Needs Family Input`
+7. `Household Members` — inline view, filter `Status = Needs Family Input`
+8. `Payments` — inline view, filter `Status = Needs Family Input`
+9. `School Calendar Events` — inline view, filter `Status = Needs Family Input`
+10. `Household Essentials` — inline view, filter `Status = Needs Family Input`
+11. `Stores` — inline view, filter `Status = Needs Family Input`
+12. `Vehicle Schedule` — inline view, filter `Status = Needs Family Input`
+13. `Gift Tracker` — inline view, filter `Status = Needs Family Input`
+
+Collapse each view to its title bar by default (Notion's "collapse" toggle on inline views) so an
+empty view reads as a single quiet line rather than an empty table — the family should be able to
+scan the column and see at a glance which of the thirteen have anything in them today.
 
 **Right column callout — 📅 Today + Coming Up**
 Inside the callout, add the heading: `📅 Today + Coming Up`
