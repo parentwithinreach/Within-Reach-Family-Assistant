@@ -117,8 +117,21 @@ function fileAttachmentsToDrive() {
       // index slightly).
       if (messageHasLabel_(message, FILED_LABEL_NAME)) continue;
 
+      // includeInlineImages must be true. Gmail frequently marks an
+      // attached photo as inline (Content-Disposition: inline / cid:
+      // reference) even when the sender used a real "attach file" action,
+      // not just drag-and-drop into the body — confirmed live: a PDF sent
+      // via the same paperclip flow was picked up fine with this false,
+      // but a PNG sent the same way was invisible to getAttachments()
+      // even though has:attachment matched it in SEARCH_QUERY (Gmail's
+      // search does not distinguish inline vs. true attachments the way
+      // getAttachments() does). Since SEARCH_QUERY already requires a
+      // bill/document keyword before this runs, the false-positive risk
+      // from unrelated inline images (logos, signature graphics) this
+      // was originally meant to filter is low — the cost of silently
+      // dropping a real photographed bill is much higher.
       var attachments = message.getAttachments({
-        includeInlineImages: false,
+        includeInlineImages: true,
         includeAttachments: true
       });
 

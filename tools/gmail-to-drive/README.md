@@ -132,6 +132,23 @@ exercises the OCR path specifically:
   per-attachment error (`Failed to file attachment ...`). The message is only labeled once at
   least one attachment succeeds, so a fully-failed message is retried on the next run rather than
   silently dropped.
+- **Nothing files, nothing labels, no error at all — even though Gmail's own search bar finds the
+  email with the exact same query.** Confirmed live during onboarding. Add a temporary
+  `Logger.log('Found ' + threads.length + ' threads');` right after the `GmailApp.search(...)`
+  line, and a `Logger.log('Attachments found: ' + attachments.length);` right after the
+  `getAttachments(...)` call, then re-run and check **View → Executions**.
+  - `Found 0 threads` even though Gmail's own search finds it → Apps Script's Gmail service can lag
+    behind the live web search index, sometimes by several minutes. Wait and re-run rather than
+    assuming a config problem; this is not something to fix, just something to wait out.
+  - `Found 1` (or more) `threads` but `Attachments found: 0` → the attachment is almost certainly
+    an **inline image**, not a true attachment. Gmail frequently marks a photo as inline
+    (`Content-Disposition: inline` / `cid:` reference) even when it was sent via a real "attach
+    file" action rather than pasted into the body — a PDF sent the same way is unaffected, this
+    hits image attachments specifically. `Code.gs`'s `getAttachments()` call already sets
+    `includeInlineImages: true` for this reason (see the comment at that call site) — if you're
+    troubleshooting an older checkout that still has this as `false`, that's the fix.
+  Remove the temporary `Logger.log` lines once you've confirmed which case applies — they're
+  harmless to leave in, but add noise to every production run's log.
 - **Script stops running after a while** — Apps Script triggers can be paused if the associated
   Google account revokes third-party access, or after long periods of account inactivity. Re-run
   `setUpTrigger` to recreate it; re-authorize if prompted.
