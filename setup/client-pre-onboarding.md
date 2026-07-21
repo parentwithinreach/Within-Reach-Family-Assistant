@@ -26,7 +26,8 @@ Go through your regular payments and have a list ready. For each one we need:
 **Common categories to go through:**
 - Utilities — electricity, water, gas, internet, mobile
 - School fees — one per child, per school
-- Enrichment and tuition — swimming, music, Mandarin, etc.
+- Enrichment and tuition — music, Mandarin, art, etc.
+- Movement and sports — swimming, gymnastics, football, etc.
 - Subscriptions — streaming, apps, memberships
 - Insurance — home, car, life, helper
 - Condo or estate management fees

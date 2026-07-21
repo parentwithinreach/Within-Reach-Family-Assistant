@@ -5,6 +5,12 @@
 
 HOUSEHOLD_NAME=                          # ⚠ REQUIRED — family surname or identifier
 
+DASHBOARD_PAGE_ID=                       # ⚠ REQUIRED — raw Notion page ID (not a collection:// URL)
+                                         # of the client's dashboard page. Copy the 32-character ID
+                                         # from the dashboard page's URL. Used by the Morning Scan to
+                                         # update the daily briefing callout (setup/notion-database-build.md
+                                         # "After creating the dashboard").
+
 # ─── Notion database names ───────────────────────────────────────────────────
 # Exact names as they appear in Notion. Used as fallback if collection URLs are unavailable.
 # Always prefer querying by _URL — it is exact and bypasses name search.
@@ -23,6 +29,7 @@ STORES_DATABASE=Stores
 HOUSEHOLD_ESSENTIALS_DATABASE=Household Essentials
 VEHICLE_SCHEDULE_DATABASE=Vehicle Schedule
 GIFT_TRACKER_DATABASE=Gift Tracker
+PERSONNEL_DATABASE=Personnel
 
 # RENEWAL_PROCEDURES_DATABASE — optional. Leave blank until this database is built in Notion.
 # Member expiry Step E2 will skip renewal procedure lookup until this is populated.
@@ -46,6 +53,7 @@ STORES_DATABASE_URL=collection://
 HOUSEHOLD_ESSENTIALS_DATABASE_URL=collection://
 VEHICLE_SCHEDULE_DATABASE_URL=collection://
 GIFT_TRACKER_DATABASE_URL=collection://
+PERSONNEL_DATABASE_URL=collection://
 RENEWAL_PROCEDURES_DATABASE_URL=collection://
 
 # ─── Google Calendar sub-calendars ───────────────────────────────────────────
