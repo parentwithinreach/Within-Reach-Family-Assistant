@@ -55,7 +55,8 @@ When either parent shares anything:
 2. Read `context/triage-logic.md` from knowledge — run Steps T1–T6 to classify and route
 3. For **Money Management** or **Family Ops** items: read `context/whatsapp-workflow.md` and execute Steps 2–8
 4. For **Document Vault** items: read `context/document-vault-workflow.md` and execute Steps 1–8
-5. Confirm in one line per item. No preamble.
+5. For **Health Observation** items (a reading or health event with no formal document — "Ah Ma's BP was 150/95", a photo of a thermometer): read `context/document-vault-workflow.md` and execute Steps O1–O5. The reading always links to a Household Members row via the Medical Records `Member` relation.
+6. Confirm in one line per item. No preamble.
 
 Do not explain the steps. Do not ask what to do with the content. Just run and confirm.
 

@@ -133,7 +133,7 @@ Columns: Activity (Title) · Child (Relation → Household Members) · Day (Mult
 
 ### Medical Records
 One row per visit or medical event. Linked to Vendors and Insurance Policies.
-Columns: Record (Title) · Member (Relation → Household Members) · Clinic (Relation → Vendors) · Insurance Policy (Relation → Insurance Policies) · Date (Date) · Type (Select: Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Other) · Diagnosis / Notes (Text) · Amount (Number) · Insurance Claim (Select: Not Applicable, Pending, Submitted, Approved, Rejected) · Follow-up Date (Date) · Follow-up Notes (Text) · Receipt (File) · Status (Select: Logged, Needs Family Input, Resolved) · Question for Family (Text) · Calendar Event ID (Text — hidden, for follow-up calendar event) · Last Synced (Date — hidden) · Notes (Text)
+Columns: Record (Title) · Member (Relation → Household Members) · Clinic (Relation → Vendors) · Insurance Policy (Relation → Insurance Policies) · Date (Date) · Type (Select: Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Observation, Other) · Diagnosis / Notes (Text) · Amount (Number) · Insurance Claim (Select: Not Applicable, Pending, Submitted, Approved, Rejected) · Follow-up Date (Date) · Follow-up Notes (Text) · Receipt (File) · Status (Select: Logged, Needs Family Input, Resolved) · Question for Family (Text) · Calendar Event ID (Text — hidden, for follow-up calendar event) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Payments
 One row per confirmed payment. Linked to Household Tracker and Household Members.

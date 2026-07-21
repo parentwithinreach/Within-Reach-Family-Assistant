@@ -25,6 +25,7 @@ If a single message contains multiple distinct items (e.g. a bill and a schedule
 | **Money Management** | Invoice, bill, fee, payment due, amount, UEN, PayNow, overdue, receipt, renewal notice, subscription, term fee, balance, outstanding |
 | **Family Ops** | Schedule, class time, pickup, cancellation, venue change, postponed, rescheduled, holiday, school notice, activity update, excursion, event, meeting, registration deadline |
 | **Document Vault** | Contract, insurance policy, certificate, passport, IC, NRIC, FIN, warranty, permit, tenancy agreement, letter of offer, medical report, vaccination record, discharge summary, lab result, referral letter, legal document |
+| **Health Observation** | Blood pressure, BP, temperature, fever, blood sugar, glucose, weight, heart rate, pulse, symptom descriptions (vomited, rash, dizzy, fell), medication taken, photo of a monitor/thermometer display — a reading or health event with no formal document behind it. A clinic-issued report or lab result is Document Vault, not this. |
 | **Asset Intelligence** *(Phase 2)* | Bank statement, investment portfolio, CPF, property valuation, dividend, fund statement, stock |
 | **Points & Miles** *(Phase 2)* | Credit card statement, miles balance, points balance, card spend, rewards, cashback, redemption |
 
@@ -32,6 +33,7 @@ If a single message contains multiple distinct items (e.g. a bill and a schedule
 When signals from two domains appear in the same item, use the highest-stakes domain:
 - Money Management > Family Ops (a class with a fee attached is Money Management + Family Ops)
 - Document Vault is always its own item — never merged with another domain
+- Health Observation is likewise always its own item — a clinic bill that mentions a reading is two items: Payment via Money Management, the reading via Health Observation
 
 ---
 
@@ -44,12 +46,13 @@ If still ambiguous after the sweep:
 **Email input:** default to Money Management. Proceed without asking.
 
 **WhatsApp input:** ask before routing.
-> "Is this a bill to pay, a schedule update, or a document to file?"
+> "Is this a bill to pay, a schedule update, a document to file, or a health note?"
 
 Wait for client response. Route based on answer:
 - "Bill" / "payment" → Money Management
 - "Schedule" / "update" → Family Ops
 - "Document" / "file" → Document Vault
+- "Health" / "reading" / "note" → Health Observation
 
 Do not guess. Do not proceed until the client responds.
 
@@ -64,6 +67,7 @@ Once classified, route to the appropriate workflow:
 | **Money Management** | Execute whatsapp-workflow.md (Steps 2–8). Vendor lookup applies. |
 | **Family Ops** | Execute whatsapp-workflow.md (Steps 2–8). Classify as Schedule Change or Form/Admin. Run Step T5 below to determine which calendars and members to notify. |
 | **Document Vault** | Read context/document-vault-workflow.md and execute Steps 1–8 (intake mode). |
+| **Health Observation** | Read context/document-vault-workflow.md and execute Steps O1–O5 (observation mode). Writes a Medical Records row linked to the member via the `Member` relation — SR4-N creates the Members row first if the person isn't on file. |
 | **Asset Intelligence** | Phase 2. File to DRIVE_INVOICES_FOLDER (same landing zone as every other filed attachment — see `context/whatsapp-workflow.md` Step 6a). Flag: `⚠ Looks like a financial statement — Asset Intelligence module coming soon. Filed to Drive as [filename].` |
 | **Points & Miles** | Phase 2. File to DRIVE_INVOICES_FOLDER (same landing zone as every other filed attachment — see `context/whatsapp-workflow.md` Step 6a). Flag: `⚠ Looks like a card or points statement — Points & Miles module coming soon. Filed to Drive as [filename].` |
 

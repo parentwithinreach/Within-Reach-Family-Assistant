@@ -29,6 +29,7 @@ Read from variables.md before executing.
 | Client shares an image, PDF, or file | Intake mode — run Steps 1–8 |
 | Email attachment classified as Document | Intake mode — run Steps 1–8, attachment already parsed |
 | Client asks about a document ("when does X expire", "find my Y") | Query mode — run Step 9 only |
+| Health reading or observation with no formal document (routed from triage-logic.md's Health Observation domain — "Ah Ma's BP was 150/95", a photo of a BP monitor or thermometer, "Ethan had a fever last night") | Observation mode — run Steps O1–O5 only |
 
 ---
 
@@ -92,10 +93,11 @@ Match the document to a household member.
 
 1. Look for a name printed on the document. Query MEMBERS_DATABASE_URL to find the matching row.
 2. If the name matches exactly: use that member as Holder.
-3. If the name is ambiguous or not found:
+3. If the name is **clear but has no Members row** (the document plainly belongs to a specific person — their name is printed on it — who isn't in the database yet, e.g. a grandparent's first document): run `context/self-resolution.md` SR4-N (new member protocol). It creates the Members row — confirmed with the client when present, `Status = Needs Family Input` when unattended — so Holder can link now instead of dead-ending. Use the new row as Holder.
+4. If the name is genuinely ambiguous or absent:
    - For passes/permits: the employer or agent name on the document may clarify (e.g. Work Permit typically belongs to the Helper).
    - For shared documents (Tenancy Agreement, some Insurance Policies): link all relevant members.
-   - If still unclear: flag `⚠ Holder unclear — please confirm which household member this belongs to.` Create the row with Holder blank and Status = Needs Family Input.
+   - If still unclear: flag `⚠ Holder unclear — please confirm which household member this belongs to.` Create the row with Holder blank and Status = Needs Family Input. (Do not run SR4-N on a guess — it needs a clearly identified person.)
 
 ---
 
@@ -275,7 +277,7 @@ If Document Type = Medical Record:
 
 6. **If a Follow-up Date was set:** create a single event on that date on CALENDAR_MEDICAL, titled `Follow-up: [Record title]`, and write the returned event ID to the Medical Records row's `Calendar Event ID`. (Document Watch does not cover medical follow-ups — this is the only place the reminder gets created.)
 
-7. **If genuinely insufficient information to create a meaningful row** (e.g. can't determine even the member or the clinic): fall back to flagging — `⚠ Not enough information to create a Medical Records row — [what's missing]. Document filed; add the visit manually.`
+7. **If genuinely insufficient information to create a meaningful row**: fall back to flagging — `⚠ Not enough information to create a Medical Records row — [what's missing]. Document filed; add the visit manually.` This should now be rare: a named-but-missing member is handled by SR4-N in Step 3 (the row exists by the time this branch runs), so this fallback is only for documents where the member genuinely cannot be identified at all.
 
 **Calendar Event IDs field:** leave blank — Document Watch (member-expiry.md) creates the expiry alerts automatically on the next 5am scan once the Expiry Date is set.
 
@@ -308,6 +310,54 @@ Examples:
 - "What documents are expiring soon?" → query for Status = Valid, Expiry Date within 90 days, sorted by date → list all matches
 
 If no matching row is found: `No [Document Type] on file for [Member]. Share the document and I'll file it.`
+
+---
+
+## Observation mode
+
+For health readings and observations that arrive with no formal document behind them — a pasted "Ah Ma's BP was 150/95 this morning", a photo of a blood-pressure monitor or thermometer display, "Ethan threw up twice last night". These are Medical Records rows, not Documents rows: nothing goes into the Documents database, and Drive filing happens only if an image was shared.
+
+### Step O1 — Extract
+
+- **Member name** — who the reading is about. Required; see O2.
+- **Observation** — the measurement or event, with values and units as stated ("BP 150/95", "temp 38.6°C", "vomited twice"). Record exactly what was said; never normalise, interpret, or assess a value.
+- **Date/time** — when it was taken. Convert relative references ("this morning", "last night") using today's date; default to today if unstated.
+- **Context** — anything else stated (after medication, before breakfast, right arm).
+
+If the member cannot be identified at all ("BP was 150/95" with no name and no thread/chat context resolving who): ask — `Whose reading is this?` Do not log until answered. An observation without a member is meaningless.
+
+### Step O2 — Resolve the Member relation (required — never skipped)
+
+The observation links to the household member via the Medical Records `Member` relation (→ Household Members, dual — the row also appears under that member's "Medical Records" back-relation in the Members database). This relation is **mandatory for observation rows**: an observation is only useful attached to a person, so no row is written until the relation can link.
+
+1. Run `context/self-resolution.md` SR4 against the name (Full Name and Chinese Name; family references like "Ah Ma" resolve via Role — a sole Grandparent row matches silently).
+2. **No Members row exists:** run SR4-N (new member protocol) — the family naming the person in a health context is a clear household-member identification. The created row (confirmed, or `Needs Family Input` unattended) becomes the relation target.
+3. Two or more plausible members (e.g. "Ah Ma" with two grandmothers on file): ask which one. Do not guess and do not log until resolved.
+
+### Step O3 — Write the Medical Records row
+
+| Medical Records Property | Value |
+|---|---|
+| Record | `[Member first name] — [observation] [YYYY-MM-DD]`, e.g. "Ah Ma — BP 150/95 2026-07-21" |
+| Member | Relation from Step O2 — never blank |
+| Clinic | Leave blank for home observations — the "do not leave Clinic pointing at nothing" rule in the Medical Record cross-link applies to clinic-issued documents, not home readings; forcing a vendor here would invent one |
+| Date | From Step O1 |
+| Type | `Observation` |
+| Diagnosis / Notes | The reading and context, verbatim as stated |
+| Insurance Claim | `Not Applicable` |
+| Receipt | If an image was shared (monitor photo): file it to DRIVE_DOCUMENTS_FOLDER via `create_file` (same mechanics and size check as Step 6's chat-share path), name it `Observation — [Member first name] — [YYYY-MM-DD].[ext]`, link the Drive URL here. Otherwise blank |
+| Status | `Logged` |
+| Last Synced | Today |
+
+**Repeat readings are the point, not duplicates:** observations are a time series — a second BP reading the same week is a new row, never a duplicate flag. Skip only an exact duplicate (same member, same date, identical value already logged).
+
+### Step O4 — Follow-up (only if asked)
+
+If the client asks for a re-check reminder ("remind me to check again tomorrow"): set `Follow-up Date`, create a single event on CALENDAR_MEDICAL titled `Follow-up: [Record title]`, and write the event ID to the row's `Calendar Event ID` — same mechanism as the Medical Record cross-link step 6. Do not create follow-ups unprompted, and never comment on whether a reading is normal, high, or concerning — logging, not assessment.
+
+### Step O5 — Confirm
+
+`Logged: Observation | [Member] | [reading] | [date][ | Follow-up [date] if set]`
 
 ---
 

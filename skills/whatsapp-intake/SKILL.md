@@ -7,4 +7,5 @@ description: Handles any image, PDF, screenshot, or pasted message shared by the
 2. Run the full triage pipeline (Steps T1–T6) against the input provided.
 3. For each item classified as Money Management or Family Ops, read context/whatsapp-workflow.md and execute Steps 2–8.
 4. For each item classified as Document Vault, read context/document-vault-workflow.md and execute Steps 1–8.
-5. Do not explain the steps to the client. Run them and confirm.
+5. For each item classified as Health Observation, read context/document-vault-workflow.md and execute Steps O1–O5 (observation mode).
+6. Do not explain the steps to the client. Run them and confirm.

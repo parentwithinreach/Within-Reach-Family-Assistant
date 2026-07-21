@@ -379,7 +379,7 @@ One row per visit or medical event. Links to Vendors and Insurance Policies.
 | Clinic | Relation | → Vendors |
 | Insurance Policy | Relation | → Insurance Policies |
 | Date | Date | |
-| Type | Select | Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Other |
+| Type | Select | Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Observation, Other |
 | Diagnosis / Notes | Text | |
 | Amount | Number | |
 | Insurance Claim | Select | Not Applicable, Pending, Submitted, Approved, Rejected |

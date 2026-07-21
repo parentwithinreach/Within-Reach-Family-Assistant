@@ -237,6 +237,7 @@ Assign `Member` relation based on these rules:
 | Item is a child's school fee / activity fee | That child |
 | Item is a helper-related item (salary, levy, work permit, helper insurance, agency) | The member(s) with Role = Helper in [MEMBERS_DATABASE_URL] — query live rather than assume a single fixed name, since a household can have more than one helper or change helpers over time |
 | Item is medical and clearly for one member | That member |
+| Content clearly names a household member who has no Members row | Run `context/self-resolution.md` SR4-N (new member protocol) — creates the row at `Status = Needs Family Input` so the relation can link; never triggered by vendor-side names (teachers, doctors, agents) |
 | Genuinely unidentifiable | Leave empty + flag |
 
 When unsure, pick the safer wider scope (both parents) and add to `Notes`: "Member inference unclear — confirm if this should be tagged differently."

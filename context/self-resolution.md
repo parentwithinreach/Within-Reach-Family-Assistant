@@ -77,6 +77,28 @@ For pickup specifically:
 - Match the day of the affected activity
 - If exactly one person covers that day: attribute silently
 
+#### SR4-N — New member protocol
+
+The one place this file creates rather than reads. Vendors have a new-vendor protocol (vendor-lookup V4) and Stores a new-store protocol (store-lookup S3); this is the Household Members equivalent. Without it, any row that requires a Member relation for a person not yet in the database dead-ends — the relation has nothing to point at, and answering the flag later still can't complete the link.
+
+**Trigger — both conditions must hold:**
+1. A workflow is writing or updating a row that requires a Member relation (Documents `Holder`, Medical Records `Member`, Payments `Paid By`, Schedule `Child`, Tracker `Member`), AND
+2. The content clearly identifies the person as a **household member** (a document held in their name, a family reference like "Ah Ma" or "Grandpa Tan", a possessive from the family — "my mum's"), but SR4 finds no row under Full Name or Chinese Name.
+
+Never trigger from a passing mention. Names inside vendor content — a teacher, a doctor, an agent, a sender signature — are not household members; a person merely named in a document is not its holder. If it is unclear whether the person lives in this household's orbit, ask; do not create.
+
+**Client present in chat:** confirm before creating:
+`[Name] isn't in Household Members. Add them? What's their role — Parent / Child / Grandparent / Helper / Other?`
+On confirmation, create the row: `Full Name` (and `Chinese Name` if that's how they were referenced), `Role`, any other fields stated (Date of Birth, Contact Number), `Status: Active`.
+
+**Unattended (morning scan) or client gives no detail:** create the row anyway so the blocked relation can link now rather than dead-ending:
+- `Full Name` = the name as identified; `Role` if confidently inferable from context (a Work Permit holder is a Helper; "Ah Ma" is a Grandparent), else blank
+- `Status: Needs Family Input`, `Question for Family = "New member '[Name]' added from [source] — confirm role and details (DOB, contact, notify preferences)."`
+
+**After creating:** re-run SR4 to confirm the row exists, link the blocked relation, and continue the calling workflow. Note in the calling row's Notes: `Member '[Name]' auto-added — pending family confirmation.`
+
+**What a new row cannot do yet:** Notify routing, Pickup Days, Off Days, and Color are blank until the family completes them — a member created this way receives no notifications and no pickup attribution, and calendar events for them fall back to the calendar's default colour. This is intentional: never invent contact details or preferences.
+
 ---
 
 ### SR5 — Schedule database (SCHEDULE_DATABASE)

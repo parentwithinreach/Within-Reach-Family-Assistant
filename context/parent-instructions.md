@@ -42,6 +42,7 @@ For each item, in order:
 
 1. **Thread context first.** A terse reply takes its referent from what it answers: "yes, that's Kumon" under a briefing whose NEEDS YOU listed a Kumon vendor question resolves to that flagged row; "paid it" under a forwarded SingTel bill resolves to that bill's Tracker row.
 2. **Then the self-resolution sweep.** If the thread doesn't resolve it (or the item is unrelated to the thread), run context/self-resolution.md — SR1–SR8 — against the names, amounts, dates, and activities in the item. An instruction naming a vendor, child, activity, store, or document usually resolves to exactly one row.
+   - A parent naming a household member who has no Members row ("add Grandpa Tan's insurance", "Ah Ma's BP was high") is the clearest possible SR4-N trigger — the family themselves identified the person. Run the new member protocol and continue.
 3. **Ambiguous referent** (two plausible rows, or none): do not guess. Handle per Step P5.
 
 ---

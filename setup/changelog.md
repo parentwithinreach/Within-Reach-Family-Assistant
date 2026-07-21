@@ -63,6 +63,55 @@ Thursdays" reply was at best flagged Unknown and at worst misclassified.
   parent-instructions.md, and the read list gains `context/calendar-reconciliation.md`, which
   was found missing while wiring (pre-existing gap, fixed in passing).
 
+### New member protocol (SR4-N) — unknown household members dead-ended every relation
+
+**Problem:** traced from a concrete scenario (a blood-pressure reading for a grandparent not yet
+in Household Members): Vendors had a new-vendor protocol (V4) and Stores a new-store protocol
+(S3), but Household Members had no creation path at all. Any row requiring a Member relation for
+a person not in the database — Documents `Holder`, Medical Records `Member`, Payments `Paid By` —
+could only flag `Needs Family Input` with the relation blank, and when the family answered
+("that's Grandma Tan"), the answer still couldn't land: no Members row existed to link and no
+workflow could create one. Dead end requiring manual Notion entry.
+
+**Changes:**
+- `context/self-resolution.md` — new SR4-N section (the one place the sweep file creates rather
+  than reads, called out explicitly). Two-condition trigger: a row being written requires a
+  Member relation AND the content clearly identifies the person as a household member. Guard:
+  never triggered by vendor-side names (teachers, doctors, agents) or passing mentions. Client
+  present → confirm role, create at `Status: Active`; unattended → create at
+  `Needs Family Input` so the blocked relation links now instead of dead-ending. New rows carry
+  no Notify/Pickup/Color until the family completes them — never invented.
+- Wired callers: `document-vault-workflow.md` Step 3 (holder named but missing → SR4-N; genuine
+  ambiguity still flags without creating), morning-scan Step 5 member inference (new table row),
+  `parent-instructions.md` Step P3 (a parent naming an unknown member is the clearest trigger).
+
+### Health observation intake — casual readings had no route and no member link
+
+**Problem:** same scenario, other half. A pasted "Ah Ma's BP was 150/95" matched no triage
+domain — T3 would ask "bill, schedule, or document?" and none fit; nothing could be logged for
+any member, known or not. Medical Records was only ever written by the document vault, from
+formal documents; a home BP-monitor photo would classify as Document Type "Other" and never
+produce a Medical Records row at all. Per operator direction, the fix had to link readings to
+the member via a **relation**, not free text.
+
+**Changes:**
+- `context/document-vault-workflow.md` — new **Observation mode** (Steps O1–O5): extracts
+  member/reading/date verbatim (no normalising, no assessment of values), resolves the Medical
+  Records `Member` relation (→ Household Members, dual) as a **hard requirement** — SR4 match,
+  SR4-N creation if missing, ask if ambiguous, and no row is ever written without the relation.
+  Row: Type = `Observation`, Clinic deliberately blank for home readings (the "never leave
+  Clinic pointing at nothing" rule applies to clinic-issued documents, not home readings),
+  shared monitor photos filed to DRIVE_DOCUMENTS_FOLDER and linked via Receipt. Repeat readings
+  are a time series, not duplicates. Follow-up calendar event only if asked.
+- `context/triage-logic.md` — new Health Observation domain (T2 signals: BP, temperature,
+  fever, glucose, symptoms, monitor photos; clinic-issued reports stay Document Vault), T3
+  WhatsApp question gains "or a health note?", T4 routes to observation mode, and Health
+  Observation is always its own item (a clinic bill mentioning a reading is two items).
+- `setup/notion-database-build.md` + `setup/operator-runbook.md` — Medical Records Type select
+  gains `Observation`. **Live schema change owed in each workspace (Lim demo + Pohsers).**
+- `skills/whatsapp-intake/SKILL.md` + `skills/dispatch/dispatch.template.md` — Health
+  Observation routing branch added.
+
 ---
 
 ## 2026-07-20 (session 15)
