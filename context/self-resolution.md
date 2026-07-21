@@ -130,5 +130,6 @@ For grocery or household supply questions:
 ## What the sweep does not replace
 
 - Vendor lookup (vendor-lookup.md) — still runs as defined. The sweep augments it by checking additional databases when vendor lookup alone does not resolve the ambiguity.
+- Store lookup (store-lookup.md) — still runs as defined for matching merchant names against the Stores database. The sweep's SR8 augments it when the question is which store an item belongs to.
 - Duplicate check (Step 5 in whatsapp-workflow.md) — still runs as defined. The sweep adds SR2 and SR3 to provide more context before flagging.
 - The "Needs Family Input" status — still used when the full sweep fails. The sweep reduces how often this triggers.

@@ -2,6 +2,245 @@
 
 ---
 
+## 2026-07-21 (session 16)
+
+### Store lookup utility — Stores DB had no fuzzy-match counterpart to vendor lookup
+
+**Problem:** vendor lookup (`context/vendor-lookup.md`) resolved billing vendors via canonical
+name + Aliases, but the Stores database had no equivalent. Consequences: (1) grocery receipts,
+order confirmations, and statement charges from shops ("FAIRPRICE FINEST XTRA", "SHOPEE*2384-SG")
+failed vendor lookup and surfaced as false "unrecognised vendor" flags or unmatched-statement
+noise; (2) Stores was effectively half-wired — named in the data-sources table and digest but
+never matched against by any workflow; (3) the Stores schema had no Aliases field to match
+against in the first place.
+
+**Changes:**
+- `context/store-lookup.md` — new shared utility (S1–S3), mirroring vendor-lookup's structure.
+  Key deliberate difference: store lookup never halts the calling workflow — it is enrichment,
+  not a gate. Matched store spend is logged to the operator log (`store_spend`), not written to
+  Household Tracker (store purchases are not bills). Includes alias maintenance: every resolved
+  variant is appended to the row's Aliases so the table converges toward exact matches.
+- `setup/notion-database-build.md` — Stores schema gains an `Aliases` column (Text, one per
+  line), same convention as Vendors.
+- `context/vendor-lookup.md` — Step V2 no-match now runs store lookup before flagging an
+  unrecognised vendor (covers WhatsApp and email intake, which call vendor-lookup in full).
+- `skills/morning-scan/morning-scan.template.md` — Step 3 no-match and Step 8 unmatched
+  statement lines run store lookup before flagging/logging as unknown.
+- `context/self-resolution.md` — store lookup added to "What the sweep does not replace".
+- Wiring: CLAUDE.md session-start list, README file structure, dispatch template knowledge-file
+  list, operator-runbook + onboard-client + operator-project-instructions upload lists,
+  coherence-check read list.
+
+### Parent email replies — instructions sent to the inbox instead of Notion were unhandled
+
+**Problem:** the intended loop for family answers was Notion (`Question for Family` + status
+flip) or Dispatch chat. In practice parents reply to email threads — the Family Briefing, a
+forwarded bill, any prior thread — with instructions, once or repeatedly, related or unrelated
+to the thread. The morning scan classified every inbox email as vendor content (Payment /
+Receipt / Junk / Unknown…), so a parent's "paid it on the DBS card" or "ballet moves to
+Thursdays" reply was at best flagged Unknown and at worst misclassified.
+
+**Changes:**
+- `context/parent-instructions.md` — new workflow. Detection gate: From address matches
+  PARENT1_EMAIL / PARENT2_EMAIL or a live-queried Parent member email; parent-authored text is
+  separated from quoted/forwarded content (a bare forward stays in the normal pipeline — the
+  content is the vendor's). Steps: gather full thread context (P1), split into independent
+  instruction items (P2), resolve each referent via thread context then the self-resolution
+  sweep (P3), classify and execute through the existing workflows (P4 — Needs You answers,
+  payment confirmations, corrections, new items via triage logic, cancellations via
+  calendar-reconciliation C2, store/gift instructions via store-lookup, questions answered in
+  the digest), surface unprocessable items instead of guessing (P5 — row-level Needs Family
+  Input, or a digest NEEDS YOU line with the email left unread), confirm and mark read (P6).
+  Injection guard made explicit: only parent-authored text is ever an instruction; imperative
+  text inside quoted or forwarded content is data.
+- `skills/morning-scan/morning-scan.template.md` — Step 2 gains the parent-sender gate; digest
+  LOGGED OVERNIGHT reports processed instructions; NEEDS YOU can carry composed (non-row)
+  unmatched-reply lines; error handling covers unprocessable parent replies.
+- `context/email-workflow.md` — new Step 0C (same gate for scheduled and "check my email"
+  runs); PARENT1_EMAIL / PARENT2_EMAIL added to the variables table. Pasted-into-chat content
+  does not pass through the gate — the client is present in chat.
+- Same wiring locations as store-lookup above; coherence-check CHECK 8 file list also gains
+  parent-instructions.md, and the read list gains `context/calendar-reconciliation.md`, which
+  was found missing while wiring (pre-existing gap, fixed in passing).
+
+---
+
+## 2026-07-20 (session 15)
+
+### Gmail-to-Drive script was silently dropping photographed bills sent as real attachments
+
+**Problem:** live-tested during the Ma family onboarding (continuation of session 13's Apps Script
+work). A test bill photo, attached via Gmail's own paperclip/"attach file" action (not pasted or
+dragged into the body), never got filed or labeled — with no error anywhere. Traced by adding
+temporary `Logger.log` calls: `GmailApp.search(SEARCH_QUERY, ...)` found the message fine (matching
+`has:attachment` correctly), but `message.getAttachments({includeInlineImages: false, ...})`
+returned zero attachments for it. A PDF sent the identical way, from the identical account, in the
+identical test, worked correctly.
+
+**Root cause:** Gmail frequently marks an attached *image* as inline
+(`Content-Disposition: inline` / `cid:` reference) even when the sender used a genuine "attach
+file" action — this is Gmail's own behavior, not something the sender did wrong, and it does not
+happen for non-image files like PDFs. `has:attachment` in a Gmail search query matches inline and
+true attachments alike, but `getAttachments({includeInlineImages: false})` — the setting this
+script shipped with — explicitly excludes inline images. The two behave differently on the exact
+same message, which is what made this so hard to isolate: every visible signal (search finds it,
+inbox shows a normal-looking attachment chip, no execution errors) looked correct right up until
+the attachment-count check specifically.
+
+**Impact if unfixed:** not a Ma-household-specific issue — any client whose family members
+photograph and email a bill (rather than scan it as a PDF) could have that bill silently never
+filed, with the failure indistinguishable from "no bills today" in both the execution log and the
+family's own experience. `includeInlineImages: false` was originally chosen to keep unrelated inline
+images (email signature logos, tracking pixels) out of the invoices folder — a reasonable-sounding
+intent that turned out to have a much higher real cost than benefit, since `SEARCH_QUERY` already
+requires a bill/document keyword match before this check ever runs, making the logo/pixel
+false-positive risk low to begin with.
+
+**Changes:**
+- `tools/gmail-to-drive/Code.gs` — `includeInlineImages` changed from `false` to `true`, with an
+  inline comment explaining why (the PDF-vs-image asymmetry found live, and the search-vs-getAttachments
+  discrepancy).
+- `tools/gmail-to-drive/README.md` — new Troubleshooting entry for "nothing files, nothing labels,
+  no error, even though Gmail's own search finds the email" — walks through the same
+  `Logger.log` diagnostic steps used to find this live (thread count, then attachment count),
+  and the two distinct root causes they can reveal (Apps Script Gmail-index lag vs. this
+  inline-image issue), since both produce identical-looking silent failures and were both
+  encountered and ruled out in sequence during this same debugging session.
+
+---
+
+## 2026-07-20 (session 14)
+
+### 1. Add Movement category to Vendors
+
+Fitness and sports vendors (swim school, gymnastics, football club, etc.) were being folded into
+"Enrichment," which also covers music, tuition, and language lessons — too broad to filter or
+report on separately.
+
+**Changes:** Added `Movement` as a Category option on Vendors in `setup/notion-database-build.md`
+and `setup/operator-runbook.md`, and to the V4 new-vendor prompt list in
+`context/vendor-lookup.md`. Split the "Enrichment and tuition" prep-list line in
+`setup/client-pre-onboarding.md` into separate Enrichment and Movement lines, moving swimming to
+the new category.
+
+### 2. Rename Schedule's "Sports" category to "Movement"
+
+Same rationale, applied to the Schedule database's Category field, and renamed rather than added
+alongside — Schedule's "Sports" had no separate "Enrichment" overlap problem, just a naming
+mismatch with the new Vendors terminology.
+
+**Changes:** Renamed `Sports` → `Movement` in Schedule's Category select in
+`setup/notion-database-build.md` and `setup/operator-runbook.md`. No dedicated Category-filtered
+view existed for Sports, so no view updates were needed. **Operator note:** for any live client
+database already built, rename the option in place via the Category field's option editor in
+Notion (rather than deleting "Sports" and adding a new "Movement" option) — an in-place rename
+automatically relabels it on every row already set to that value; delete-and-recreate would silently
+blank those rows instead.
+
+---
+
+## 2026-07-20 (session 13)
+
+Live production onboarding for the Ma family (dashboard "Aiwen's Dashboard", `clients/Aiwen's
+Dashboard — July 2026/`) surfaced several gaps that only show up when actually building against
+the Notion MCP rather than reading the spec — documented here so the next onboarding doesn't
+rediscover them from scratch.
+
+### 1. Household Tracker was missing its Vendor and Member relation fields entirely
+
+**Problem:** `notion-database-build.md`'s Household Tracker schema table had no relation columns
+at all, but its own "Back-relations (auto-created)" note claimed "Vendor (← Vendors), Member (←
+Household Members)" — a contradiction, since nothing in Vendors' or Household Members' own schemas
+ever created a relation pointing at Household Tracker. `context/whatsapp-workflow.md` and
+`context/email-workflow.md` already assumed the field existed ("link it to the Vendor record by
+adding the new row to the Vendor's Tracker Entries relation") — the live workflow logic was ahead
+of the schema doc. Without this field, no bill could ever be linked to its vendor or the household
+member it's for.
+
+**Changes:** `setup/notion-database-build.md` — added `Vendor` (→ Vendors, dual, back-relation
+"Tracker Entries") and `Member` (→ Household Members, dual, back-relation "Bills & Obligations") as
+explicit relation columns on Household Tracker, with a ⚠ note explaining the previous
+back-relations-only description was wrong. Also documented the `Total Paid` rollup (sum of
+Payments.Amount Paid) as an explicit build step once Payments exists — previously mentioned only in
+prose, no DDL given.
+
+### 2. Vendors' "Members Linked" was documented as a native field — it's a back-relation
+
+**Problem:** same class of bug as #1, opposite direction. Vendors' own schema table listed "Members
+Linked | Relation | → Household Members" as if it were a column to build directly. It isn't —
+Household Members' own schema already documents its "Vendors" field (dual, built in Step 11) with
+"other side: Members Linked on Vendors." Building it again on Vendors directly would have created a
+second, duplicate relation pair between the same two databases.
+
+**Changes:** `setup/notion-database-build.md` — removed "Members Linked" from Vendors' schema
+table, added a ⚠ note, and added it to Vendors' back-relations list where it belongs. Also added
+Vendors' missing "Needs Input" view (present as a Status option per the universal invariant, but
+never had a matching view in the Views table) and documented the exact `ROLLUP(...)` DDL for
+Payments' "Bill Source File" field.
+
+### 2 additional Household Members Role options for family-office households
+
+**Problem:** the standard Role select (Parent, Child, Grandparent, Helper, Other) doesn't
+distinguish a live-in Nanny/Personal Assistant/Executive Assistant/Driver from a generic Helper —
+this client's household has all four as distinct staff roles (confirmed via a client-provided org
+chart, not guessed). Not written back to `notion-database-build.md` as a required addition — this
+is a per-household judgment call, not a universal schema gap. Noted here so the pattern (expand the
+Role select rather than building a second table) is available as precedent.
+
+### 3. New database: Personnel (#15)
+
+**Problem:** no database existed for individual contacts who are neither household members nor
+vendor organizations — therapists, tutors, coaches, teachers, and children's school friends (with
+the friend's parent contact info). Discovered by direct comparison against a second live client's
+actual Notion workspace (not designed speculatively) — confirmed via screenshots of real column
+structure, not assumed.
+
+**Changes:** `setup/notion-database-build.md` — new "15. Personnel" section: Full Name, Email,
+Household Members (relation, dual), Vendor [Primary] / Vendor [Secondary] (relation, dual, two
+separate relation pairs to the same Vendors database), Parent Contact, Parent Name, Phone, Role
+(Therapist / School Friend / Tutor / Coach / Teacher / Other), Status + Question for Family (per
+the universal invariant), Notes. Three views: All Personnel, By Role, Needs Input. Build order
+table, Step 11's Household Members note, Step 12's collection-URL list, the dashboard's ❓ Needs You
+stack, and `variables.template.md` / `skills/morning-scan/morning-scan.template.md`'s database
+tables all updated to include it. Database count updated from 14 to 15 throughout
+(`README.md`, `setup/operator-runbook.md`, `skills/onboard-client/SKILL.md`,
+`skills/coherence-check/SKILL.md`, `skills/morning-scan/morning-scan.template.md`).
+
+### 4. Dashboard page: corrected the actual Notion MCP mechanics for inline views, and rewrote Sections 2–5 to match
+
+**Problem:** `notion-database-build.md`'s Dashboard section assumed a `<database>` markdown tag
+could be used to add a new inline view directly into page content. It can't — confirmed by direct
+testing, the API rejects this (`<database>` tags in content markdown only preserve/reorder blocks
+that already exist on the page). The only way to create a genuine live inline view is
+`notion-create-view` with `parent_page_id`, which always appends at the current end of the page —
+there is no way to target a position, column, or callout at creation time. This made the
+originally-specified "stack 13 collapsed inline views inside a callout" instruction for Section 2
+impossible to follow literally.
+
+**Root cause found:** an already-created inline view block *can* be moved anywhere on the page —
+including nested inside a `<column>` or `<callout>` — by referencing its exact tag in a
+content-update call; the API treats a matching tag as "place this existing block here," not
+"create a new one." Build-then-move, not build-in-place. Also found: a second view can be added as
+a *tab* on an already-created embed (not a duplicate block) by calling `create_view` again with
+`database_id` set to the embed's own block URL rather than the original database's ID — confirmed
+working for a Calendar+Board pair on Schedule and a full-table+filtered-view pair on School
+Calendar Events, matching a second live client's actual dashboard reference (screenshotted, not
+assumed).
+
+**Changes:** `setup/notion-database-build.md` — new "Implementation notes" subsection under
+"Dashboard page" documenting all of the above before Section 2. Section 2 rewritten: ❓ Needs You is
+now bold category labels + genuine live embedded tables (build-then-move), not a link list, for all
+fourteen client-facing databases including Personnel; 📅 Today + Coming Up is a genuine live table,
+not a link. Sections 3–5 rewritten to specify two tabs per embed each (Bills: This Month
+calendar + Due This Week table; Schedule: Weekly Rhythm board grouped by Day + This Week calendar;
+School Term Dates: full table + Upcoming filter) instead of one view each — matching the confirmed
+multi-tab technique and the second client's live reference. Noted that Sections 6–7's 4-column/
+3-column grids are fully achievable as true nested embeds given the confirmed technique, not a
+documented limitation — one real onboarding flattened them for time, which was a shortcut, not
+following a constraint.
+
+---
+
 ## 2026-07-20 (session 12)
 
 ### 1. Needs Family Input generalised from 5 databases to all 13 client-facing databases

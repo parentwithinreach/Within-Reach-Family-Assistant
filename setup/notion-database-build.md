@@ -1,17 +1,17 @@
 # Within Reach — Notion Database Build Instructions
 
-Use this file to build all fourteen Notion databases for the Within Reach Family Assistant workspace.
+Use this file to build all fifteen Notion databases for the Within Reach Family Assistant workspace.
 
 You have access to the Notion MCP. Build each database in the order listed — later databases contain Relation fields that link back to earlier ones. Do not skip ahead.
 
 Build all databases inside the same Notion page (the client's dashboard). Ask me for the dashboard page ID before starting if you don't already have it.
 
-**Schema source of truth:** All schemas below are verified against the Lim Family demo workspace. Back-relations (fields that auto-appear in a DB when another DB links to it) are noted but do not need to be built manually.
+**Schema source of truth:** All schemas below are verified against the Lim Family demo workspace, with corrections from a live production onboarding (session 13 — see `setup/changelog.md`). Back-relations (fields that auto-appear in a DB when another DB links to it) are noted but do not need to be built manually — see the ⚠ notes on Household Tracker and Vendors below for two places this distinction was previously wrong in this file.
 
-**Universal invariant — Needs Family Input:** every client-facing database (all fourteen except
+**Universal invariant — Needs Family Input:** every client-facing database (all fifteen except
 Renewal Procedures, which is operator-maintained and never shown to the client) must carry a
 `Needs Family Input` option on its `Status` select and a `Question for Family` text field. Any
-workflow touching any of these thirteen databases can flag a row this way — it is not limited to
+workflow touching any of these fourteen databases can flag a row this way — it is not limited to
 Household Tracker. This is what lets a genuinely new kind of ambiguity (a Vendor needing
 completion, a Gift Tracker entry with an unclear recipient, a Vehicle Schedule conflict) surface to
 the family the same way a bill does, without a workflow having to invent its own ad hoc flagging
@@ -38,6 +38,7 @@ Step 10 for how it's collected into the daily digest.
 | 12 | Household Essentials | → Stores |
 | 13 | Vehicle Schedule | — |
 | 14 | Gift Tracker | → Schedule, Stores |
+| 15 | Personnel | → Household Members, Vendors |
 
 ---
 
@@ -96,7 +97,7 @@ Step 10 for how it's collected into the daily digest.
 |---|---|---|
 | Vendor Name | Title | |
 | Aliases | Text | One per line, lowercase OK. Used for fuzzy matching by agent. |
-| Category | Select | Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government, Helper Agency, Other |
+| Category | Select | Bills, Subscriptions, School, Enrichment, Movement, Medical, Insurance, Household, Government, Helper Agency, Other |
 | Status | Select | Active, Cancelled, On Hold, Needs Family Input |
 | Question for Family | Text | Populated when Status = Needs Family Input — e.g. incomplete new-vendor entry, partial match awaiting confirmation |
 | UEN/PayNow | Text | |
@@ -116,9 +117,13 @@ Step 10 for how it's collected into the daily digest.
 | Form Teacher | Text | School-only: Name + email |
 | Subject Teachers | Text | School-only: one per line, name + email |
 | Principal | Text | School-only |
-| Members Linked | Relation | → Household Members — children attending school / patients of clinic / helpers from this agency |
 
-**Back-relations (auto-created):** Insurance Policies as Insurer (← Insurance Policies), Medical Records as Clinic (← Medical Records), Schedule (← Schedule), School Calendar Events (← School Calendar Events), Tracker Entries (← Household Tracker), Doctor/Clinic Members (← Household Members "Doctor/Clinic"), School/Employer Members (← Household Members "School/Employer")
+⚠ **Session 13 fix:** do not build a "Members Linked" relation column here — it is a
+back-relation, not a native field. It appears automatically once Household Members' "Vendors"
+relation (Step 11, after all databases exist) is built. Building it manually here creates a
+second, duplicate relation pair between the same two databases.
+
+**Back-relations (auto-created):** Insurance Policies as Insurer (← Insurance Policies), Medical Records as Clinic (← Medical Records), Schedule (← Schedule), School Calendar Events (← School Calendar Events), Tracker Entries (← Household Tracker "Vendor"), Doctor/Clinic Members (← Household Members "Doctor/Clinic"), School/Employer Members (← Household Members "School/Employer"), Members Linked (← Household Members "Vendors"), Personnel (Primary) (← Personnel "Vendor [Primary]"), Personnel (Secondary) (← Personnel "Vendor [Secondary]")
 
 **Views to create after building the schema:**
 
@@ -131,6 +136,7 @@ Step 10 for how it's collected into the daily digest.
 | Medical | Table | Category = Medical, Status = Active | Vendor Name A→Z | — |
 | Insurance | Table | Category = Insurance, Status = Active | Vendor Name A→Z | — |
 | Helper Agencies | Table | Category = Helper Agency, Status = Active | — | — |
+| Needs Input | Table | Status = Needs Family Input | — | — |
 
 ---
 
@@ -141,6 +147,7 @@ One row per store or supplier used for household shopping. Linked to Household E
 | Column | Type | Options / Notes |
 |---|---|---|
 | Store Name | Title | |
+| Aliases | Text | One per line, lowercase OK. Statement/receipt name variants (e.g. "NTUC FP", "FAIRPRICE FINEST XTRA") — used for fuzzy matching by agent (context/store-lookup.md). |
 | Type | Select | Online, Physical, Wet Market, Specialty |
 | Purchase Tier | Select | Recurring, Weekly Planned, Ad Hoc |
 | URL | URL | Store homepage or app link |
@@ -250,8 +257,18 @@ Main intake log. One row per bill, reminder, receipt, or renewal.
 | Calendar Event ID | Text | **Hidden** |
 | Last Synced | Date | **Hidden** |
 | Notes | Text | |
+| Vendor | Relation | → Vendors — dual (other side: "Tracker Entries" on Vendors). **Not a back-relation — build this explicitly.** Every workflow that logs a bill links it here (see `context/whatsapp-workflow.md` / `context/email-workflow.md`: "link it to the Vendor record by adding the new row to the Vendor's Tracker Entries relation") — without this field the logging step has nothing to link. |
+| Member | Relation | → Household Members — dual (other side: "Bills & Obligations" on Household Members). **Not a back-relation — build this explicitly**, same reasoning as Vendor above. |
 
-**Back-relations (auto-created):** Vendor (← Vendors), Member (← Household Members), Insurance (← Insurance Policies), Payments (← Payments), Total Paid rollup (← Payments via Bill relation)
+**After Payments (database #10) exists, add one more field here:**
+
+| Column | Type | Options / Notes |
+|---|---|---|
+| Total Paid | Rollup | Relation: Payments → Target property: Amount Paid, function `sum`. `ADD COLUMN "Total Paid" ROLLUP('Payments', 'Amount Paid', 'sum')` |
+
+**Back-relations (auto-created):** Insurance (← Insurance Policies "Premium Charges"), Payments (← Payments "Bill")
+
+⚠ **Session 13 fix:** this schema previously omitted the Vendor and Member columns entirely, listing them only as "back-relations (auto-created)" — but nothing in Vendors' or Household Members' own schemas created a relation pointing at Household Tracker, so the back-relations could never actually appear. Confirmed via `context/whatsapp-workflow.md`/`context/email-workflow.md`, which already assumed a "Tracker Entries" relation existed on Vendors. If you're building from an older checkout that still shows Vendor/Member as back-relations only, add them as explicit relation columns per the table above before building Insurance Policies or Payments.
 
 **Views to create after building the schema:**
 
@@ -327,7 +344,7 @@ One row per recurring activity. Links to Household Members and Vendors.
 | End Time | Text | |
 | Location | Text | |
 | Map Link | URL | |
-| Category | Select | School, Enrichment, Sports, Medical, Family, Other |
+| Category | Select | School, Enrichment, Movement, Medical, Family, Other |
 | Recurrence | Select | Weekly, Bi-weekly, Monthly, Per Term, One-off |
 | Term | Multi-select | Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round |
 | Items to Bring | Text | |
@@ -405,7 +422,7 @@ One row per confirmed payment. Links to Household Tracker and Household Members.
 | Source | Select | Email confirmation, WA screenshot, Statement, Manual entry |
 | Card Used | Text | For points tracking, e.g. "DBS Altitude Visa" |
 | Receipt | Files & Media | |
-| Bill Source File | Rollup | Relation: Bill → Target property: Source File (from Household Tracker) — auto-pulls original invoice |
+| Bill Source File | Rollup | Relation: Bill → Target property: Source File (from Household Tracker) — auto-pulls original invoice. `ADD COLUMN "Bill Source File" ROLLUP('Bill', 'Source File', 'show_original')` |
 | Status | Select | Confirmed, Needs Family Input |
 | Question for Family | Text | Populated when Status = Needs Family Input — e.g. unclear who paid, ambiguous statement match |
 | Notes | Text | |
@@ -561,14 +578,94 @@ One row per gift idea or gift given/received. Links to Schedule (birthday events
 
 ---
 
+### 15. Personnel
+
+**Added session 13.** Not part of the original database set — confirmed real via a live production
+client's Notion workspace, not designed speculatively. One row per individual contact the family
+interacts with who is neither a household member nor a vendor organization itself: therapists,
+tutors, coaches, teachers, and children's school friends (with the friend's parent contact info).
+Distinct from the Household Members Role options added for family-office households (Nanny,
+Personal Assistant, Executive Assistant, Driver) — those are people who work *in* the household;
+Personnel is an address book of people *outside* it. Links to Household Members (who the contact is
+connected to) and Vendors (the organization they work through, if any — e.g. a therapist's primary
+clinic).
+
+| Column | Type | Options / Notes |
+|---|---|---|
+| Full Name | Title | |
+| Email | Email | |
+| Household Members | Relation | → Household Members — dual (other side: "Personnel" on Household Members) |
+| Vendor [Primary] | Relation | → Vendors — dual (other side: "Personnel (Primary)" on Vendors). The org this contact primarily works through, e.g. a therapist's main clinic. |
+| Vendor [Secondary] | Relation | → Vendors — dual (other side: "Personnel (Secondary)" on Vendors). A second affiliated org, if any. |
+| Parent Contact | Text | Name + number, e.g. "Claire: 97373394" — for a child's school friend, whichever parent is the go-to contact |
+| Parent Name | Text | e.g. "Mother: Claire Father: Edwin" |
+| Phone | Phone | This contact's own number |
+| Role | Select | Therapist, School Friend, Tutor, Coach, Teacher, Other |
+| Status | Select | Active, Needs Family Input |
+| Question for Family | Text | Populated when Status = Needs Family Input |
+| Notes | Text | |
+
+**Views to create after building the schema:**
+
+| View name | Type | Filter | Sort | Group |
+|---|---|---|---|---|
+| All Personnel | Table | — | Full Name A→Z | — |
+| By Role | Table | — | Full Name A→Z | Group by Role |
+| Needs Input | Table | Status = Needs Family Input | — | — |
+
+**Sensitive data note:** Phone numbers and parent names/numbers here fall under the same
+live-with-client, never-through-Claude handling as Household Members' sensitive fields
+(operator-runbook.md Step 9) — populate on the call, not from any pre-shared document.
+
+---
+
 ## Dashboard page
 
-Create this after all fourteen databases are built. The dashboard is a single Notion page that links to the databases via inline filtered views.
+Create this after all fifteen databases are built. The dashboard is a single Notion page that links to the databases via inline filtered views.
 
 ### Page setup
 
 1. Create a new page inside the client's workspace. Title: `[Surname] Family Dashboard`
 2. Set the page icon to 🏠 (or any house/home emoji)
+
+---
+
+### Implementation notes — building inline views via the Notion MCP (session 13)
+
+Confirmed by direct testing while building a live client dashboard. The Notion MCP's page-content
+markdown and its dedicated view tool behave in specific, non-obvious ways — read this before
+building Sections 2–7 below, since the wrong approach either errors outright or silently produces
+a page of dead links instead of live data.
+
+1. **You cannot create a brand-new inline database embed by writing a `<database>` tag directly
+   into page content.** The API rejects it: `<database>` tags in content markdown only *preserve or
+   reorder blocks that already exist on the page* — they are not a way to add one. Attempting this
+   returns a `validation_error` telling you to use `<mention-database>` or a normal link instead.
+2. **`<mention-database url="...">` creates a clickable link, not a live embedded table.** Useful
+   for a "jump to this view" reference, useless for a dashboard that's supposed to show data at a
+   glance.
+3. **The only way to create a genuine live inline view is `notion-create-view` with
+   `parent_page_id` set to the dashboard page.** This *always appends the new block at the current
+   end of the page* — there is no way to target a specific position, column, or callout at creation
+   time.
+4. **However, once a block exists (from step 3), you CAN move it anywhere on the page — including
+   nesting it inside a `<column>` or `<callout>` — by referencing its exact `<database url="...">`
+   tag in `notion-update-page` with `update_content` or `replace_content`.** The API treats a
+   matching tag as "place this existing block here," not "create a new one," so moving it out of
+   its old position and into a new one (even nested inside columns/callouts) works cleanly and does
+   not duplicate it. **Practical build order per section: create the view via `create_view` (it
+   lands at page-end), fetch the page to get its resulting block URL, then move that tag into its
+   real position via `update_content`.**
+5. **To add a second tab to an already-created inline view (e.g. a Board tab alongside a Calendar
+   tab on the same embed) rather than creating a second, separate block, call `notion-create-view`
+   again with `database_id` set to the block's own URL** (the URL you got back in step 4 — not the
+   original database's ID). This attaches as a new view tab on that same embed. Confirmed working
+   for combinations like a Calendar + Board (grouped by Day) pair on one Schedule embed, and a full
+   table + filtered "Upcoming" pair on one School Calendar Events embed.
+6. Given points 3–5, **Sections 6 and 7's 4-column and 3-column grids are fully achievable as true
+   nested embeds**, not just links — don't settle for a flattened, sequential layout unless you hit
+   a specific blocker. (One real onboarding did flatten them for time reasons; that's a shortcut,
+   not a documented limitation.)
 
 ---
 
@@ -592,34 +689,41 @@ Create a **2-column** layout. Each column contains a callout with a 💡 icon an
 Inside the callout, add the heading: `❓ Needs You`
 Subtext: `Anything where the agent processed something but needs a decision from you`
 
-A Notion inline database view block is bound to a single data source, so this callout stacks one
-filtered view per database rather than a single combined view. Below the subtext, add a small text
-label followed by an inline view filtered to `Status = Needs Family Input`, repeated for every
-client-facing database (all fourteen except Renewal Procedures, which is operator-only and never
-shown here) — in this order:
+**Session 13 revision:** a Notion inline database view block is bound to a single data source, so
+this callout stacks one filtered view per database rather than a single combined view — that part
+is unchanged. What changed is the mechanism and the label style, confirmed against a real client
+dashboard reference: below the subtext, add a **bold text label** (just the category name, e.g.
+`**Bills**`) followed immediately by a genuine **live embedded table** (built per the
+Implementation Notes above — create via `create_view` + `parent_page_id`, then move the resulting
+tag into this callout), filtered to `Status = Needs Family Input`, repeated for every client-facing
+database (all fifteen except Renewal Procedures, which is operator-only and never shown here) — in
+this order:
 
-1. `Household Tracker` — inline view, filter `Status = Needs Family Input`
-2. `Documents` — inline view, filter `Status = Needs Family Input`
-3. `Insurance Policies` — inline view, filter `Status = Needs Family Input`
-4. `Schedule` — inline view, filter `Status = Needs Family Input`
-5. `Medical Records` — inline view, filter `Status = Needs Family Input`
-6. `Vendors` — inline view, filter `Status = Needs Family Input`
-7. `Household Members` — inline view, filter `Status = Needs Family Input`
-8. `Payments` — inline view, filter `Status = Needs Family Input`
-9. `School Calendar Events` — inline view, filter `Status = Needs Family Input`
-10. `Household Essentials` — inline view, filter `Status = Needs Family Input`
-11. `Stores` — inline view, filter `Status = Needs Family Input`
-12. `Vehicle Schedule` — inline view, filter `Status = Needs Family Input`
-13. `Gift Tracker` — inline view, filter `Status = Needs Family Input`
+1. **Bills** — Household Tracker, filter `Status = Needs Family Input`
+2. **Documents** — Documents, filter `Status = Needs Family Input`
+3. **Insurance** — Insurance Policies, filter `Status = Needs Family Input`
+4. **Schedule** — Schedule, filter `Status = Needs Family Input`
+5. **Medical** — Medical Records, filter `Status = Needs Family Input`
+6. **Vendors** — Vendors, filter `Status = Needs Family Input`
+7. **Household Members** — Household Members, filter `Status = Needs Family Input`
+8. **Payments** — Payments, filter `Status = Needs Family Input`
+9. **School Events** — School Calendar Events, filter `Status = Needs Family Input`
+10. **Household Essentials** — Household Essentials, filter `Status = Needs Family Input`
+11. **Stores** — Stores, filter `Status = Needs Family Input`
+12. **Vehicles** — Vehicle Schedule, filter `Status = Needs Family Input`
+13. **Gifts** — Gift Tracker, filter `Status = Needs Family Input`
+14. **Personnel** — Personnel, filter `Status = Needs Family Input`
 
-Collapse each view to its title bar by default (Notion's "collapse" toggle on inline views) so an
-empty view reads as a single quiet line rather than an empty table — the family should be able to
-scan the column and see at a glance which of the thirteen have anything in them today.
+Keep each embed's shown properties minimal (title + Question for Family, roughly) rather than the
+view's full default column set — a 14-table stack reads as noise otherwise. Notion's per-view
+"collapse to title bar" toggle is a UI-only setting with no exposed API property as of this writing,
+so an empty category currently still shows as an empty table rather than collapsing automatically;
+if that changes, prefer it.
 
 **Right column callout — 📅 Today + Coming Up**
 Inside the callout, add the heading: `📅 Today + Coming Up`
 Subtext: `Bills, renewals, and forms due in the next 7 days.`
-Below the subtext, embed an **inline view of Household Tracker** filtered to: `Due Date is on or before [today + 7 days]` and `Status is not Paid` and `Status is not Cancelled`
+Below the subtext, embed a genuine **live table of Household Tracker**, filtered to: `Due Date is on or before [today + 7 days]` and `Status is not Paid` and `Status is not Cancelled` — same build-then-move mechanism as above, not a link.
 
 Add a **divider** below the two-column section.
 
@@ -629,14 +733,19 @@ Add a **divider** below the two-column section.
 
 Add heading: `💰 Bills & Renewals — Calendar`
 Subtext: `All dated obligations on a month grid.`
-Embed an **inline calendar view of Household Tracker** with the calendar grouped by `Due Date`.
+Embed a live inline view of Household Tracker (build-then-move per the Implementation Notes above)
+with **two tabs on the same embed**, confirmed against a real client reference:
+1. **This Month** — Calendar view, grouped by `Due Date`
+2. **Due This Week** — Table view, filter `Due Date is on or before [today + 7 days]` and `Status is not Paid` and `Status is not Cancelled`, sorted by `Due Date` ascending
 
 ---
 
 ### Section 4 — Schedule
 
 Add subtext: `Kids' activities, pickups, and family events.`
-Embed an **inline calendar view of Schedule** with the calendar grouped by `Next Session`. Filter to `Status = Active`.
+Embed a live inline view of Schedule with **two tabs**:
+1. **Weekly Rhythm (recurring)** — Board view, grouped by `Day` (a multi-select — an activity spanning multiple days will appear in each day's column, which is correct), filtered to `Status = Active`, showing `Start Time`, `End Time`, `Location`, `Child`, `Pickup By`
+2. **This Week** — Calendar view, grouped by `Next Session`, filtered to `Status = Active`
 
 ---
 
@@ -644,7 +753,9 @@ Embed an **inline calendar view of Schedule** with the calendar grouped by `Next
 
 Add heading: `🏫 School Term Dates`
 Subtext: `Term starts, holidays, exams, sports days.`
-Embed an **inline view of School Calendar Events** sorted by `Start Date` ascending.
+Embed a live inline view of School Calendar Events with **two tabs**:
+1. **School Term Dates** — Table view, all columns, sorted by `Start Date` ascending
+2. **Upcoming** — Table view, filter `Start Date is on or after today`, sorted by `Start Date` ascending
 
 ---
 
@@ -698,7 +809,7 @@ Copy the 32-character ID from the dashboard page URL and give it to me so I can 
 
 ### Step 11 — Complete Household Members relation fields
 
-Household Members is built first (Step 1), but six of its relation fields point to databases that don't exist yet at that point. Now that all fourteen databases exist, add these fields to Household Members.
+Household Members is built first (Step 1), but six of its relation fields point to databases that don't exist yet at that point. Now that all fifteen databases exist, add these fields to Household Members.
 
 Open the Household Members database → **+** to add a property → Relation for each:
 
@@ -711,13 +822,13 @@ Open the Household Members database → **+** to add a property → Relation for
 | Allergies | Relation | Medical Records | Dual — show back-relation on Medical Records as "Allergies" |
 | Emergency Contact | Relation | Household Members | One-way — no back-relation |
 
-This step is run by the onboarding agent after all fourteen databases are built. The client does not do this manually.
+This step is run by the onboarding agent after all fifteen databases are built. The client does not do this manually. (Household Members also picks up a seventh, unlisted relation automatically: "Personnel" — the back-relation from Personnel's own "Household Members" field, built during Personnel's own creation in Step 15. Nothing to build here for it.)
 
 ---
 
 ### Step 12 — Record database IDs
 
-Once all fourteen databases exist, retrieve the **collection URL** for each database from the Notion MCP (it appears as `collection://...` in the data-source response when you fetch a database). These are more reliable than page IDs. Provide them to me and I will record them in variables.md.
+Once all fifteen databases exist, retrieve the **collection URL** for each database from the Notion MCP (it appears as `collection://...` in the data-source response when you fetch a database). These are more reliable than page IDs. Provide them to me and I will record them in variables.md.
 
 Collection URLs needed:
 - Household Tracker → `NOTION_DATABASE_URL`
@@ -733,6 +844,7 @@ Collection URLs needed:
 - Household Essentials → `HOUSEHOLD_ESSENTIALS_DATABASE_URL`
 - Vehicle Schedule → `VEHICLE_SCHEDULE_DATABASE_URL`
 - Gift Tracker → `GIFT_TRACKER_DATABASE_URL`
+- Personnel → `PERSONNEL_DATABASE_URL`
 - Dashboard page ID → `DASHBOARD_PAGE_ID`
 
 (Renewal Procedures — leave blank until it is created and confirmed.)

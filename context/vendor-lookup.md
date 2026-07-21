@@ -44,7 +44,8 @@ Before applying any match result that would require client input, run context/se
 - Wait for confirmation. Do not log until resolved.
 
 **No match found:**
-- Halt. Do not log.
+- First read context/store-lookup.md and run Step S1 against the extracted name. Many "unrecognised vendors" are stores — grocery receipts, order confirmations, statement charges from shops. If a store matches, this is household shopping, not a vendor bill: follow the store lookup's spend disposition and do not run Step V4. Do not flag an unrecognised vendor.
+- If no store match either: halt. Do not log.
 - Flag: `⚠ Unrecognised vendor: "[extracted name]" — not in Vendors database. Add vendor details to VENDOR_DATABASE and resubmit, or reply with the correct vendor name.`
 - If client confirms it is a new vendor, run Step V4.
 
@@ -74,7 +75,7 @@ Triggered when a vendor is confirmed as new (not in the table).
 
 Ask the client to provide:
 - Canonical vendor name
-- Category (Bills / Subscriptions / School / Enrichment / Medical / Insurance / Household / Government)
+- Category (Bills / Subscriptions / School / Enrichment / Movement / Medical / Insurance / Household / Government)
 - UEN / PayNow (if known)
 - Payment Link (if known)
 - Typical Amount (if known)

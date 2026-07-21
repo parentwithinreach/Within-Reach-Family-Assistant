@@ -100,7 +100,7 @@ After generating, say:
 > - In Claude Code: run `/onboard-client` and paste in the collected data — it writes variables.md and all instruction files to `clients/[Client Name] Family/` automatically.
 > - Populate **Household Members** and **Schedule** databases in Notion with the household composition data collected in Round 1.
 > - Paste **Dispatch instructions** into their Claude app project → Instructions.
-> - Upload the following as **project knowledge files** in the Claude app project: variables.md, context/triage-logic.md, context/whatsapp-workflow.md, context/email-workflow.md, context/vendor-lookup.md, context/member-expiry.md, context/document-vault-workflow.md, context/self-resolution.md, context/calendar-reconciliation.md
+> - Upload the following as **project knowledge files** in the Claude app project: variables.md, context/triage-logic.md, context/whatsapp-workflow.md, context/email-workflow.md, context/vendor-lookup.md, context/store-lookup.md, context/member-expiry.md, context/document-vault-workflow.md, context/self-resolution.md, context/calendar-reconciliation.md, context/parent-instructions.md
 > - Connect Notion, Google Calendar, Gmail, and Drive in the Claude app connectors using their own account (managed connectors — no GCP project needed).
 > - **Morning Scan instructions**: install on the client's Claude Desktop during the setup call (see setup/operator-runbook.md for installation steps).
 

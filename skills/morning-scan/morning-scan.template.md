@@ -21,7 +21,7 @@
 
 ---
 name: Morning Scan
-description: Reads the household's Gmail forwarding inbox, classifies each unread email, writes correctly to the Notion catalogue (14 databases) and Google Calendar (4 sub-calendars), reconciles GIRO charges from credit card or bank statements against pending bills, checks recurring bills' calendar events for signs of cancellation, runs a document expiry pass, and produces a daily Family Briefing digest. Designed for the [DASHBOARD_NAME] workspace.
+description: Reads the household's Gmail forwarding inbox, classifies each unread email, writes correctly to the Notion catalogue (15 databases) and Google Calendar (4 sub-calendars), reconciles GIRO charges from credit card or bank statements against pending bills, checks recurring bills' calendar events for signs of cancellation, runs a document expiry pass, and produces a daily Family Briefing digest. Designed for the [DASHBOARD_NAME] workspace.
 ---
 
 # Morning Scan
@@ -61,6 +61,7 @@ database IDs (confirmed: a bare ID fails validation when passed to the Notion qu
 | Household Essentials | [HOUSEHOLD_ESSENTIALS_DATABASE_URL] |
 | Vehicle Schedule | [VEHICLE_SCHEDULE_DATABASE_URL] |
 | Gift Tracker | [GIFT_TRACKER_DATABASE_URL] |
+| Personnel | [PERSONNEL_DATABASE_URL] |
 | Renewal Procedures | [RENEWAL_PROCEDURES_DATABASE_URL] |
 
 ### Dashboard page
@@ -159,7 +160,16 @@ If no unread: skip to Step 8 (document expiry pass) and Step 9 (digest).
 
 ### Step 2 — Classify each email
 
-Assign exactly one Type per email:
+**Parent-sent emails route out first.** Before classifying, check the From address. If it matches
+`[PARENT1_EMAIL]`, `[PARENT2_EMAIL]`, or the `Email` of any Members row with `Role = Parent`
+(queried live), the parent may be replying to a thread with instructions instead of using Notion —
+read `context/parent-instructions.md` and apply its Detection test. A bare forward with no
+parent-authored text falls through to normal classification below (the content is the vendor's);
+anything with parent-authored text is handled entirely by that workflow (skip Steps 3–7 for those
+items; the parent-instructions workflow routes each instruction to the right database itself).
+Return here for Step 12 (mark as read) when it completes.
+
+For every other email, assign exactly one Type:
 
 | Type | Signals |
 |---|---|
@@ -185,7 +195,7 @@ Query Vendor DB: find row where `Vendor Name` or any line in `Aliases` matches t
 
 - **Exact match**: use the canonical Vendor Name + auto-fill fields (UEN/PayNow, Payment Link, Typical Amount, Preferred Payment Card, Recurrence)
 - **Partial match (close but unsure)**: write Tracker row with `Status = Needs Family Input` and `Question for Family = "Did you mean [Vendor Name]? Reply yes or correct."`
-- **No match**: write Tracker row with `Status = Needs Family Input`, `Vendor` left empty, and `Question for Family = "New vendor [extracted name]. Add to Vendor DB?"`
+- **No match**: first run store lookup (`context/store-lookup.md` Step S1) against the sender/merchant name — if a Stores row matches, this is household shopping (grocery order confirmation, store receipt), not a vendor bill: do not write a Tracker row, follow the store lookup's spend disposition, and log `store_spend` to the operator log. If no store match either: write Tracker row with `Status = Needs Family Input`, `Vendor` left empty, and `Question for Family = "New vendor [extracted name]. Add to Vendor DB?"`
 
 Skip vendor lookup for `Document`, `Form/Admin`, `Schedule Change`, `Statement`, `Junk`, `Unknown`.
 
@@ -363,7 +373,8 @@ When an email is classified as `Statement`:
        - Notes: `Reconciled from [statement source] on [statement date]`
      - Update Tracker row: `Status = Paid`
    - If multiple Tracker matches: pick closest by date, log others in operator log
-   - If no match: write to operator log as "Unmatched statement charge: [payee] [amount] [date]" — do not create Tracker or Payments rows for unknown one-off charges (to avoid noise)
+   - If the payee matched no vendor: run store lookup (`context/store-lookup.md` Step S1) against the payee name — statement spellings like "FAIRPRICE FINEST XTRA" or "SHOPEE*2384-SG" often resolve to a Stores row. If matched: log `store_spend: [canonical Store Name] [amount] [date] — statement` to the operator log instead of an unmatched-charge line, and add the statement spelling to the store's `Aliases` if missing.
+   - If no vendor and no store match: write to operator log as "Unmatched statement charge: [payee] [amount] [date]" — do not create Tracker or Payments rows for unknown one-off charges (to avoid noise)
 4. The statement PDF is already sitting in `DRIVE_INVOICES_FOLDER` — filed there by the Apps Script
    in Step 1, the same as any other email attachment. No re-upload needed: get its Drive URL via
    the managed Drive connector (`get_file_metadata`) and link it as Source File on the Payments row
@@ -427,8 +438,14 @@ Compose the **Family Briefing** for today's date (Singapore time):
   · Stores — [Store Name] — [Question for Family] [link]
   · Vehicle Schedule — [Vehicle] — [Question for Family] [link]
   · Gift Tracker — [Item Name] — [Question for Family] [link]
+  · Personnel — [Full Name] — [Question for Family] [link]
   Only print the databases that actually have a matching row today — an empty database is not
-  listed, so `n` in the header is the true total count across all thirteen, not just Tracker's.
+  listed, so `n` in the header is the true total count across all fourteen, not just Tracker's.
+─ Plus any unmatched parent email replies (context/parent-instructions.md Step P5.2) — these lines
+  have no backing Notion row and are composed directly into today's digest; the unread email
+  carries them forward to future scans, so count them in `n` for today only:
+  · Your email reply — "[first ~10 words]" — couldn't be matched to anything on file. Reply via
+    Dispatch or Notion with more detail.
 
 📅 COMING UP (next 7 days)
 ─ Bills:
@@ -445,6 +462,8 @@ Compose the **Family Briefing** for today's date (Singapore time):
 ✅ LOGGED OVERNIGHT
 [n] items processed cleanly: [comma-separated list of vendor names]
 [n] items reconciled from statement: [vendor names]
+[n] instructions from your emails processed: [one short clause per instruction — see
+    context/parent-instructions.md Step P6; include answers to any questions asked]
 [n] items flagged for review: see Needs You above
 
 Next briefing: tomorrow 5am.
@@ -452,7 +471,7 @@ Next briefing: tomorrow 5am.
 To answer a Needs You question: open Dispatch → paste the item → reply.
 ```
 
-**Sticky rule for Needs You:** include every row with `Status = Needs Family Input` regardless of when it was created, stacked across **all thirteen client-facing databases** — every database in the catalogue except Renewal Procedures, which is operator-only. The section persists across days until the family resolves it (changes the row's status). This means yesterday's unresolved questions still appear today.
+**Sticky rule for Needs You:** include every row with `Status = Needs Family Input` regardless of when it was created, stacked across **all fourteen client-facing databases** — every database in the catalogue except Renewal Procedures, which is operator-only. The section persists across days until the family resolves it (changes the row's status). This means yesterday's unresolved questions still appear today.
 
 ---
 
@@ -514,6 +533,9 @@ For each email successfully processed: mark as read in Gmail. For emails that er
 - **Notion API error on a row**: skip that row, continue with others, log to operator log
 - **Calendar API error**: write Tracker row anyway, leave `Calendar Event ID` blank, log to operator log
 - **Drive API error saving PDF**: write Tracker row with `Source File` blank, paste full email body into `Notes`, log to operator log
+- **Parent reply with an unprocessable instruction** (context/parent-instructions.md Step P5): not
+  an error — leave the email unread, surface the item in today's NEEDS YOU, process the email's
+  other instruction items normally
 - **Gmail empty**: skip to Step 8 (still run document expiry + digest)
 - **Total failure**: write a single plain-text file to `[DRIVE_DIGEST_OUTBOX_FOLDER]` named
   `Family Briefing — [Day] [Date] — SCAN FAILED.txt`, body: "Morning scan failed — see operator

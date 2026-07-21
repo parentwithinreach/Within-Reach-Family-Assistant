@@ -78,15 +78,15 @@ straight into Notion during Steps 7–9.
 **This step is done by the onboarding assistant.** With Notion MCP connected (Step 2), the same
 Claude Code session builds all databases in the client's Notion workspace using the MCP.
 
-Full schemas for all 14 databases — names, columns, types, options, and build order — are in
+Full schemas for all 15 databases — names, columns, types, options, and build order — are in
 `setup/notion-database-build.md`. The onboarding assistant reads this file as its reference.
 
 Build in the order listed in `notion-database-build.md` — later databases contain Relation fields
 that link back to earlier ones.
 
-**Current database list (14 total):** Household Members · Vendors · Stores · Documents · Renewal
+**Current database list (15 total):** Household Members · Vendors · Stores · Documents · Renewal
 Procedures · Household Tracker · Insurance Policies · Schedule · Medical Records · Payments ·
-School Calendar Events · Household Essentials · Vehicle Schedule · Gift Tracker
+School Calendar Events · Household Essentials · Vehicle Schedule · Gift Tracker · Personnel
 
 After building all schemas, create the views. Each database needs filtered view tabs — full view
 specs are in `setup/notion-database-build.md`, under each database's "Views to create" section.
@@ -96,14 +96,14 @@ Build the views before populating data.
 Columns: Bill (Title) · Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin) · Status (Select: Pending, Paid, Done, Cancelled, Needs Family Input) · Amount (Number) · Due Date (Date) · Recurrence (Select: One-off, Weekly, Fortnightly, Monthly, Quarterly, Per Term, Annual) · Action Required (Text) · Payment Link (URL) · UEN/PayNow (Text) · Question for Family (Text) · Source File (Files & Media) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Vendors
-Columns: Vendor Name (Title) · Aliases (Text) · Category (Select: Bills, Subscriptions, School, Enrichment, Medical, Insurance, Household, Government, Helper Agency, Other) · Status (Select: Active, Cancelled, On Hold, Needs Family Input) · UEN/PayNow (Text) · Payment Link (URL) · Typical Amount (Number) · Recurrence (Select: Weekly, Fortnightly, Monthly, Quarterly, Annual, Per Term, One-off) · Account Number (Text) · Preferred Payment Card (Text) · Vendor Email (Email) · Vendor Phone (Phone) · Address (Text) · Website (URL) · Members Linked (Relation → Household Members) · Expected Document Type (Multi-select: Insurance Policy, Enrolment Letter, Work Permit, Tenancy Agreement, Service Contract, None) · CCAs (Text — school-only) · Form Teacher (Text — school-only: name + email) · Subject Teachers (Text — school-only: one per line, name + email) · Principal (Text — school-only) · Question for Family (Text) · Notes (Text)
+Columns: Vendor Name (Title) · Aliases (Text) · Category (Select: Bills, Subscriptions, School, Enrichment, Movement, Medical, Insurance, Household, Government, Helper Agency, Other) · Status (Select: Active, Cancelled, On Hold, Needs Family Input) · UEN/PayNow (Text) · Payment Link (URL) · Typical Amount (Number) · Recurrence (Select: Weekly, Fortnightly, Monthly, Quarterly, Annual, Per Term, One-off) · Account Number (Text) · Preferred Payment Card (Text) · Vendor Email (Email) · Vendor Phone (Phone) · Address (Text) · Website (URL) · Members Linked (Relation → Household Members) · Expected Document Type (Multi-select: Insurance Policy, Enrolment Letter, Work Permit, Tenancy Agreement, Service Contract, None) · CCAs (Text — school-only) · Form Teacher (Text — school-only: name + email) · Subject Teachers (Text — school-only: one per line, name + email) · Principal (Text — school-only) · Question for Family (Text) · Notes (Text)
 
 ### Household Members
 Columns: Full Name (Title) · Role (Select: Parent, Child, Grandparent, Helper, Other) · Date of Birth (Date) · Contact Number (Phone) · Email (Email) · Emergency Contact (Relation → Household Members self, one-way) · Doctor / Clinic (Relation → Vendors, dual) · School / Employer (Relation → Vendors, dual) · Insurance Policies (Relation → Insurance Policies, dual) · Vendors (Relation → Vendors, dual) · Allergies (Relation → Medical Records, dual) · Dietary Preferences (Text) · Medical Notes (Text) · Notes (Text) · Color (Select: Lavender, Sage, Grape, Flamingo, Banana, Tangerine, Peacock, Graphite, Blueberry, Basil, Tomato) · Notify (Multi-select: Daily Digest, Bills, Renewals, Schedule Changes, Document Expiry, Pickup Reminders, Medical, Forms Due, Grocery) · Off Days (Multi-select: Mon–Sun — helper-specific) · Pickup Days (Multi-select: Mon–Sun — helper/grandparent pickup coverage) · Departure Lead Time (Number — helper-specific: minutes before departure) · Status (Select: Active, Needs Family Input) · Question for Family (Text) · Calendar Event IDs (Text — hidden) · Last Synced (Date — hidden)
 
 The six relation fields (Doctor/Clinic, School/Employer, Insurance Policies, Vendors, Allergies,
 Emergency Contact) can only be added once their target databases exist — the `/onboard-client`
-skill adds these automatically in Step 13, once all 14 databases are confirmed built. You do not
+skill adds these automatically in Step 13, once all 15 databases are confirmed built. You do not
 need to do this manually.
 
 ### Documents
@@ -129,7 +129,7 @@ Columns: Policy Name (Title) · Coverage Type (Select: Health, Life, Travel, Hom
 
 ### Schedule
 One row per recurring activity. Linked to Household Members and Vendors.
-Columns: Activity (Title) · Child (Relation → Household Members) · Day (Multi-select: Mon, Tue, Wed, Thu, Fri, Sat, Sun) · Start Time (Text — e.g. "7:30am") · End Time (Text) · Location (Text) · Map Link (URL) · Category (Select: School, Enrichment, Sports, Medical, Family, Other) · Recurrence (Select: Weekly, Bi-weekly, Monthly, Per Term, One-off) · Term (Multi-select: Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round) · Items to Bring (Text) · Pickup By (Relation → Household Members) · Vendor (Relation → Vendors) · Next Session (Date — auto-updated to next upcoming occurrence) · Status (Select: Active, Paused, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden, recurring series ID) · Last Synced (Date — hidden) · Notes (Text)
+Columns: Activity (Title) · Child (Relation → Household Members) · Day (Multi-select: Mon, Tue, Wed, Thu, Fri, Sat, Sun) · Start Time (Text — e.g. "7:30am") · End Time (Text) · Location (Text) · Map Link (URL) · Category (Select: School, Enrichment, Movement, Medical, Family, Other) · Recurrence (Select: Weekly, Bi-weekly, Monthly, Per Term, One-off) · Term (Multi-select: Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round) · Items to Bring (Text) · Pickup By (Relation → Household Members) · Vendor (Relation → Vendors) · Next Session (Date — auto-updated to next upcoming occurrence) · Status (Select: Active, Paused, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden, recurring series ID) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Medical Records
 One row per visit or medical event. Linked to Vendors and Insurance Policies.
@@ -143,7 +143,7 @@ Columns: Payment ID (Title — e.g. "SP Group — 2026-06-01") · Bill (Relation
 One row per school event. Linked to Vendors (schools are stored as vendors).
 Columns: Event (Title — e.g. "Sparkletots — Parent-Teacher Conference") · Type (Select: Term, Holiday, Sports Day, Speech Day, PSLE, Open House, Parent Meeting, Examination, Other) · School (Relation → Vendors) · Start Date (Date) · End Date (Date — same as Start Date for single-day events) · Description (Text) · Status (Select: Confirmed, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden)
 
-**Do not hand-copy collection URLs into any file.** Once all 14 databases are confirmed built,
+**Do not hand-copy collection URLs into any file.** Once all 15 databases are confirmed built,
 Round 2 of the `/onboard-client` interview (Step 13) fetches each database's `collection://...` URL
 directly via the Notion MCP and writes it into the generated `variables.md` — this is automated,
 not a manual transcription step.
@@ -322,7 +322,7 @@ ID") — you'll need all four in Step 13.
 
 ## [PRE-HANDOVER] 13. Run `/onboard-client` — Round 2 interview & generate client files (10 min)
 
-Once all 14 databases are built (Step 5) and calendars/email forwarding are confirmed (Steps 10–12),
+Once all 15 databases are built (Step 5) and calendars/email forwarding are confirmed (Steps 10–12),
 return to the same Claude Code session and answer Round 2: Notion database collection URLs (fetched
 automatically by the assistant via the Notion MCP — you do not type these in), the four Google
 Calendar IDs, the digest outbox folder ID from Step 11, the email forwarding address, both parents'
@@ -373,17 +373,19 @@ In Claude Desktop:
    - `context/whatsapp-workflow.md`
    - `context/email-workflow.md`
    - `context/vendor-lookup.md`
+   - `context/store-lookup.md`
    - `context/member-expiry.md`
    - `context/document-vault-workflow.md`
    - `context/self-resolution.md`
    - `context/calendar-reconciliation.md`
+   - `context/parent-instructions.md`
 
 There is no project folder to browse to and no CLAUDE.md auto-load — this project has no
 filesystem access to the repo at all. Everything it knows comes from the Instructions field and
 the uploaded knowledge files above.
 
 Confirm by typing: `What files have you loaded?`
-Claude should list variables.md and the eight context files. Household composition is read live
+Claude should list variables.md and the ten context files. Household composition is read live
 from Notion, not loaded from any file.
 
 Both parents' phone apps (Step 14) will see this same project once it exists.
@@ -495,7 +497,7 @@ Walk through:
 - [ ] `clients/[Dashboard Name] — [Month] [Year]/variables.md`, `dispatch-instructions.md`, and `morning-scan-instructions.md` generated by `/onboard-client` (all collection URLs present, no `⚠ NOT PROVIDED` placeholders left)
 - [ ] Household Members database populated for all household members
 - [ ] Schedule database populated with all recurring activities
-- [ ] All 14 Notion databases built by the onboarding assistant
+- [ ] All 15 Notion databases built by the onboarding assistant
 - [ ] Household Members' six relation fields added by the onboarding assistant
 - [ ] Renewal Procedures database pre-populated with document types relevant to this client
 - [ ] Documents database populated for all household members (via CSV import — never through Claude chat)

@@ -11,9 +11,10 @@ All context files, prompts, and variables are referenced relative to this path.
 3. Read context/whatsapp-workflow.md to load the WhatsApp intake workflow
 4. Read context/email-workflow.md to load the email intake workflow
 5. Read context/vendor-lookup.md to load the vendor matching utility
-6. Read context/member-expiry.md to load the member expiry check utility
-7. Read context/self-resolution.md to load the pre-question DB sweep rules
-8. Read context/calendar-reconciliation.md to load the calendar-vs-vendor reconciliation rules
+6. Read context/store-lookup.md to load the store matching utility
+7. Read context/member-expiry.md to load the member expiry check utility
+8. Read context/self-resolution.md to load the pre-question DB sweep rules
+9. Read context/calendar-reconciliation.md to load the calendar-vs-vendor reconciliation rules
 
 Household composition (members, activities, notify preferences, pickup routing) lives entirely in
 the Household Members and Schedule Notion databases — queried live wherever a workflow needs it
@@ -25,6 +26,10 @@ household composition is cached or pre-loaded at session start.
   message from the client. Full instructions in context/whatsapp-workflow.md
 - **Email intake** — runs automatically on any forwarded or pasted email, or on
   "check my email" trigger. Full instructions in context/email-workflow.md
+- **Parent instructions** — runs automatically when an unread email in the household
+  inbox was written by a parent (a reply to any thread, or a fresh email) — parents
+  reply to threads with instructions instead of opening Notion. Invoked from the email
+  workflows' sender gate. Full instructions in context/parent-instructions.md
 - **Document vault** — runs automatically when the client shares a document (passport,
   permit, insurance policy, contract, etc.) or asks about one ("when does X expire?",
   "find my passport"). Full instructions in context/document-vault-workflow.md

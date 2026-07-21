@@ -31,22 +31,25 @@ Read every file listed in the checklist below in full before drawing any conclus
 9. `context/triage-logic.md`
 10. `context/email-workflow.md`
 11. `context/whatsapp-workflow.md`
-12. `context/vendor-lookup.md`
-13. `context/member-expiry.md`
-14. `context/document-vault-workflow.md`
-15. `context/self-resolution.md`
+12. `context/parent-instructions.md`
+13. `context/vendor-lookup.md`
+14. `context/store-lookup.md`
+15. `context/member-expiry.md`
+16. `context/document-vault-workflow.md`
+17. `context/self-resolution.md`
+18. `context/calendar-reconciliation.md`
 
 ### Setup and reference files
-16. `CLAUDE.md`
-17. `setup/operator-project-instructions.md` (if it exists)
-18. `setup/changelog.md` (if it exists)
+19. `CLAUDE.md`
+20. `setup/operator-project-instructions.md` (if it exists)
+21. `setup/changelog.md` (if it exists)
 
 ### Memory files
-19. `/Users/nikkiphua/.claude/projects/-Users-nikkiphua-Documents-Claude-Projects-Family-School-Within-Reach-Family-Assistant/memory/MEMORY.md`
-20. Each memory file listed in MEMORY.md
+22. `/Users/nikkiphua/.claude/projects/-Users-nikkiphua-Documents-Claude-Projects-Family-School-Within-Reach-Family-Assistant/memory/MEMORY.md`
+23. Each memory file listed in MEMORY.md
 
 ### Worktrees
-21. List all directories under `.claude/worktrees/` — for each one, check if it contains SKILL.md files or context files not present in the main repo
+24. List all directories under `.claude/worktrees/` — for each one, check if it contains SKILL.md files or context files not present in the main repo
 
 ---
 
@@ -181,6 +184,7 @@ Every MCP tool call referenced in any workflow or context file must match the ac
 For each tool call found in:
 - `context/whatsapp-workflow.md`
 - `context/email-workflow.md`
+- `context/parent-instructions.md`
 - `context/document-vault-workflow.md`
 - `context/member-expiry.md`
 - `skills/morning-scan/morning-scan.template.md`
@@ -231,13 +235,13 @@ versa) is half-wired — flag it with a note saying which direction is missing.
 
 ### CHECK 10 — Needs Family Input coverage
 
-Every client-facing database (all fourteen in `notion-database-build.md` except Renewal
+Every client-facing database (all fifteen in `notion-database-build.md` except Renewal
 Procedures, which is explicitly operator-only) must carry a `Needs Family Input` option on its
 `Status` select and a `Question for Family` text field — this is the mechanism that lets any
 database, not just Household Tracker, surface something to the family. A database missing either
 field can silently swallow an ambiguity a workflow tries to flag on it.
 
-For each of the thirteen client-facing databases:
+For each of the fourteen client-facing databases:
 1. Confirm its schema in `notion-database-build.md` includes both a `Needs Family Input` status
    option and a `Question for Family` field.
 2. Confirm it has a "Needs Input" view listed under its "Views to create" table.

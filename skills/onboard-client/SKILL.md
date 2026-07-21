@@ -43,7 +43,7 @@ The client folder path is derived automatically from the client name collected i
 
 where PROJECT_ROOT is the root of this repository (the folder containing this SKILL.md's `skills/` directory). Do not ask the operator for a path.
 
-11. **Notion database collection URLs** — once all fourteen databases are built, fetch each one via
+11. **Notion database collection URLs** — once all fifteen databases are built, fetch each one via
     the Notion MCP and read its `collection://...` URL from the data-source response (per
     `setup/notion-database-build.md` Step 12). **Do not ask the operator to type a raw 32-character
     ID from the browser URL bar** — that format fails validation against the Notion query tool
@@ -64,6 +64,7 @@ where PROJECT_ROOT is the root of this repository (the folder containing this SK
     - Household Essentials
     - Vehicle Schedule
     - Gift Tracker
+    - Personnel
     - Renewal Procedures
 12. **Google Calendar IDs** — ask for each sub-calendar in turn:
     - Family calendar ID
@@ -97,7 +98,7 @@ Once all questions are answered:
    `[PROJECT_ROOT]/clients/[Dashboard Name] — [Month] [Year]/morning-scan-instructions.md`
    *(This file is installed as a scheduled task on the client's Claude Desktop during the setup call — not pasted into the Claude app)*
 
-5. **Complete Household Members relation fields in Notion** — Household Members is built first during setup, but six of its relation fields point to databases that don't exist at that point. Once all ten databases are confirmed built (all collection URLs collected in Step 11 of the interview), use the Notion MCP to add these properties to the Household Members database:
+5. **Complete Household Members relation fields in Notion** — Household Members is built first during setup, but six of its relation fields point to databases that don't exist at that point. Once all fifteen databases are confirmed built (all collection URLs collected in Step 11 of the interview), use the Notion MCP to add these properties to the Household Members database:
 
    | Field | Target DB | Direction |
    |---|---|---|
@@ -131,10 +132,12 @@ Next steps:
        - context/whatsapp-workflow.md
        - context/email-workflow.md
        - context/vendor-lookup.md
+       - context/store-lookup.md
        - context/member-expiry.md
        - context/document-vault-workflow.md
        - context/self-resolution.md
        - context/calendar-reconciliation.md
+       - context/parent-instructions.md
   3. Connect Notion, Google Calendar, Gmail, and Drive in the Claude app using the client's own
      account (managed connectors — Settings → Connectors. No GCP project or credentials needed.)
   4. Install the Gmail-to-Drive Apps Script (tools/gmail-to-drive/) in the client's Google account

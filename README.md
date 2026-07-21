@@ -34,9 +34,11 @@ context/
   triage-logic.md                — intake routing rules
   whatsapp-workflow.md           — WhatsApp/Dispatch intake pipeline
   email-workflow.md              — email intake pipeline
+  parent-instructions.md         — parent email-reply instruction intake
   document-vault-workflow.md     — document filing and expiry logging
   self-resolution.md             — pre-question DB sweep rules
   vendor-lookup.md               — vendor matching utility
+  store-lookup.md                — store matching utility (Stores DB)
   member-expiry.md               — document expiry check utility
   calendar-reconciliation.md     — recurring-bill calendar/vendor reconciliation
 skills/
@@ -72,7 +74,7 @@ Short version:
 1. Run `/onboard-client` from a Claude Code session on this repo — it interviews you for
    household + workspace details and writes `variables.md`, `dispatch-instructions.md`, and
    `morning-scan-instructions.md` into `clients/[Dashboard Name] — [Month] [Year]/`
-2. Build all 14 Notion databases (`setup/notion-database-build.md`), set up the four Google
+2. Build all 15 Notion databases (`setup/notion-database-build.md`), set up the four Google
    Calendar sub-calendars, and confirm the client's existing personal Gmail as the forwarding
    address — no new Gmail account is created
 3. Install the Gmail-to-Drive Apps Script (`tools/gmail-to-drive/`) in the client's own Google
@@ -111,7 +113,7 @@ Module add-on (existing client): $300–500 + retainer bump.
 ## Tech stack
 
 - **Claude** — claude-sonnet-4-6
-- **Notion** — 14 databases (see `setup/notion-database-build.md`), connected via Claude Desktop's
+- **Notion** — 15 databases (see `setup/notion-database-build.md`), connected via Claude Desktop's
   managed Notion connector
 - **Google Calendar** — four sub-calendars (Family, Kids, Household, Medical), managed connector
 - **Gmail** — the client's own existing personal email as the forwarding inbox, managed connector

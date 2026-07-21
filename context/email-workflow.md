@@ -27,6 +27,8 @@ Read from variables.md before executing.
 | DRIVE_INVOICES_FOLDER | Google Drive folder ID — the landing zone a client-owned Apps Script (`tools/gmail-to-drive/`) files email attachments into, ahead of this workflow running |
 | DRIVE_DOCUMENTS_FOLDER | Google Drive folder ID for identity/insurance/tenancy documents — see Step 2 Document routing |
 | GMAIL_TO_DRIVE_LABEL | Gmail label the Apps Script applies to a message once its attachments are filed (default: `WR-Filed`) — informational only, this workflow does not need to check it |
+| PARENT1_EMAIL | Parent 1's email address — used in Step 0C to detect parent-authored instructions |
+| PARENT2_EMAIL | Parent 2's email address (optional) — same use as PARENT1_EMAIL |
 
 ---
 
@@ -104,6 +106,18 @@ Any workflow step that cannot proceed due to missing or ambiguous information sh
 3. Stop processing that row. Do not log incomplete data.
 
 The row will surface in the Needs You view in Notion. The family answers in the same field and changes Status back to `Pending`. The next 5am scan picks it up.
+
+---
+
+## Step 0C — Parent-sent emails
+
+Runs on every email retrieved in Step 0, before Step 1. If the From address matches PARENT1_EMAIL, PARENT2_EMAIL, or the `Email` of any Household Members row with `Role = Parent` (queried live), the parent may be replying to a thread with instructions instead of using Notion.
+
+Read `context/parent-instructions.md` and apply its Detection test:
+- **Bare forward, no parent-authored text**: normal intake — continue to Step 1, extracting the true sender from inside the forwarded block.
+- **Parent-authored text present**: the parent-instructions workflow handles that email in full (it routes each instruction — related or unrelated to the thread — to the right database, reusing this file's Payment Confirmation and Step 0B logic where applicable). Skip Steps 1–7 for it; mark as read per that workflow's Step P6.
+
+Pasted or forwarded-into-chat content (triggered mode) does not pass through this gate — the client is present, so instructions arrive as ordinary chat messages.
 
 ---
 
