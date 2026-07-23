@@ -313,6 +313,14 @@ If `Vendor` is **not** populated (unconfirmed), do **not** create a Payments row
 
 ---
 
+### Step 6B — Medical cross-link
+
+If the Vendor resolved in Step 3 has `Category = Medical`: read `context/medical-crosslink.md` and
+execute Steps MC1–MC4 against the Tracker row just created in Step 6. Skip entirely for any other
+vendor category, or if Vendor is unmatched.
+
+---
+
 ### Step 6A — Vendor confirmation loop (runs on every scan before Step 7)
 
 Query Household Tracker for rows where `Type = Receipt`, `Status = Needs Family Input`, and `Vendor` is now populated (family has since added the vendor and linked it).

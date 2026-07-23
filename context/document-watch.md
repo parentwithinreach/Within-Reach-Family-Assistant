@@ -33,15 +33,23 @@ Calendar event descriptions are populated from the Renewal Procedures database �
 
 ## Step E1 — Query Documents database
 
-Open DOCUMENTS_DATABASE in Notion.
-Retrieve all rows where:
-- Expiry Date is set, AND
-- Status = Valid
+Before querying, compute the cutoff date: today + DOC_RENEWAL_LEAD_DAYS (default 180) days, as an ISO date (YYYY-MM-DD). This is the outer edge of the widest alert window — nothing expiring later than this needs an alert yet, so it never has to be read.
 
-For each document, calculate days until expiry. Flag documents where days until expiry falls within any of these windows:
-- Within DOC_RENEWAL_LEAD_DAYS (180 days) — 6-month alert
-- Within ID_EXPIRY_REMINDER_DAYS (60 days) — 60-day alert
-- Within SECOND_REMINDER_DAYS (2 days) — final alert
+Query DOCUMENTS_DATABASE for rows matching all of:
+- Status = Valid, AND
+- Expiry Date is not empty, AND
+- Expiry Date is on or before the cutoff date
+
+This bounds the result set to documents that could need an alert, not to the size of the database — a 10,000-row database returns the same handful of matches as a 40-row one.
+
+If the query response indicates more pages are available, fetch and append every subsequent page before treating the result set as complete. Never process only the first page and declare the scan done — the date filter keeps this set small today, but the guard has to hold on its own as the database grows, independent of the filter.
+
+For each returned document, calculate days until expiry and classify into the matching window(s).
+Each window is inclusive of its boundary — a document expiring in exactly N days counts as
+"within N days":
+- Within DOC_RENEWAL_LEAD_DAYS (180 days), i.e. days until expiry ≤ 180 — 6-month alert
+- Within ID_EXPIRY_REMINDER_DAYS (60 days), i.e. days until expiry ≤ 60 — 60-day alert
+- Within SECOND_REMINDER_DAYS (2 days), i.e. days until expiry ≤ 2 — final alert
 
 ---
 
@@ -158,7 +166,7 @@ Create a calendar event on the date that is ID_EXPIRY_REMINDER_DAYS before expir
 
 ## Step E6 — Create 2-day final calendar alert
 
-For documents expiring within SECOND_REMINDER_DAYS (2 days) where the final alert has not been created:
+For documents where days until expiry ≤ SECOND_REMINDER_DAYS (2 days) and the final alert has not been created:
 
 Open the appropriate calendar.
 Create a calendar event on the date that is SECOND_REMINDER_DAYS before expiry:

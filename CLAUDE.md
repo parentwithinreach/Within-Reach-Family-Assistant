@@ -12,9 +12,11 @@ All context files, prompts, and variables are referenced relative to this path.
 4. Read context/email-workflow.md to load the email intake workflow
 5. Read context/vendor-lookup.md to load the vendor matching utility
 6. Read context/store-lookup.md to load the store matching utility
-7. Read context/member-expiry.md to load the member expiry check utility
+7. Read context/document-watch.md to load the document expiry check utility
 8. Read context/self-resolution.md to load the pre-question DB sweep rules
 9. Read context/calendar-reconciliation.md to load the calendar-vs-vendor reconciliation rules
+10. Read context/medical-crosslink.md to load the medical receipt cross-link utility
+11. Read context/personnel-lookup.md to load the personnel matching utility
 
 Household composition (members, activities, notify preferences, pickup routing) lives entirely in
 the Household Members and Schedule Notion databases — queried live wherever a workflow needs it

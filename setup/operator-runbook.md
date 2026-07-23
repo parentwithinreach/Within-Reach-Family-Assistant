@@ -93,7 +93,7 @@ specs are in `setup/notion-database-build.md`, under each database's "Views to c
 Build the views before populating data.
 
 ### Household Tracker
-Columns: Bill (Title) · Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin) · Status (Select: Pending, Paid, Done, Cancelled, Needs Family Input) · Amount (Number) · Due Date (Date) · Recurrence (Select: One-off, Weekly, Fortnightly, Monthly, Quarterly, Per Term, Annual) · Action Required (Text) · Payment Link (URL) · UEN/PayNow (Text) · Question for Family (Text) · Source File (Files & Media) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden) · Notes (Text)
+Columns: Bill (Title) · Type (Select: Payment, Reminder, Receipt, Renewal, Form/Admin) · Status (Select: Pending, Paid, Done, Cancelled, Needs Family Input) · Amount (Number) · Due Date (Date) · Recurrence (Select: One-off, Weekly, Fortnightly, Monthly, Quarterly, Per Term, Annual) · Action Required (Text) · Payment Link (URL) · UEN/PayNow (Text) · Medical Record Link (Relation → Medical Records, dual — set only for rows where the linked Vendor's Category = Medical; see context/medical-crosslink.md) · Question for Family (Text) · Source File (Files & Media) · Calendar Event ID (Text — hidden) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Vendors
 Columns: Vendor Name (Title) · Aliases (Text) · Category (Select: Bills, Subscriptions, School, Enrichment, Movement, Medical, Insurance, Household, Government, Helper Agency, Other) · Status (Select: Active, Cancelled, On Hold, Needs Family Input) · UEN/PayNow (Text) · Payment Link (URL) · Typical Amount (Number) · Recurrence (Select: Weekly, Fortnightly, Monthly, Quarterly, Annual, Per Term, One-off) · Account Number (Text) · Preferred Payment Card (Text) · Vendor Email (Email) · Vendor Phone (Phone) · Address (Text) · Website (URL) · Members Linked (Relation → Household Members) · Expected Document Type (Multi-select: Insurance Policy, Enrolment Letter, Work Permit, Tenancy Agreement, Service Contract, None) · CCAs (Text — school-only) · Form Teacher (Text — school-only: name + email) · Subject Teachers (Text — school-only: one per line, name + email) · Principal (Text — school-only) · Question for Family (Text) · Notes (Text)
@@ -108,7 +108,7 @@ need to do this manually.
 
 ### Documents
 One row per document. Linked to Household Members via a Relation field.
-Columns: Document Name (Title — e.g. "Passport — Singapore") · Holder (Relation → Household Members) · Document Type (Select: Passport, IC/NRIC, Birth Certificate, Driving Licence, Work Permit, Employment Pass, S Pass, Dependent Pass, LTVP, FIN, Insurance Policy, Medical Record, Tenancy Agreement, Enrolment Letter, Service Contract, Other) · Country (Text) · Document Number (Text) · Issue Date (Date) · Expiry Date (Date) · Status (Select: Valid, Expired, Renewed, Cancelled, Needs Family Input) · Google Drive Link (URL) · Notes (Text) · Question for Family (Text) · Calendar Event IDs (Text — hidden) · Last Synced (Date — hidden)
+Columns: Document Name (Title — e.g. "Passport — Singapore") · Holder (Relation → Household Members) · Document Type (Select: Passport, IC/NRIC, Birth Certificate, Driving Licence, Work Permit, Employment Pass, S Pass, Dependent Pass, LTVP, FIN, Insurance Policy, Medical Record, Tenancy Agreement, Enrolment Letter, Service Contract, Other) · Country (Text) · Document Number (Text) · Issue Date (Date) · Expiry Date (Date) · Status (Select: Valid, Expired, Cancelled, Needs Family Input) · Google Drive Link (URL) · Insurance Policy Link (Relation → Insurance Policies, dual) · Medical Record Link (Relation → Medical Records, dual — links a filed Medical Record-type document to its Medical Records row; see document-vault-workflow.md Step 7) · Notes (Text) · Question for Family (Text) · Calendar Event IDs (Text — hidden) · Last Synced (Date — hidden)
 
 ### Renewal Procedures
 One row per document type. **Maintained by the operator — not the client.** Claude reads this database when creating calendar renewal events. Update it here to change renewal links, steps, or processing times across all future calendar events.
@@ -132,8 +132,8 @@ One row per recurring activity. Linked to Household Members and Vendors.
 Columns: Activity (Title) · Child (Relation → Household Members) · Day (Multi-select: Mon, Tue, Wed, Thu, Fri, Sat, Sun) · Start Time (Text — e.g. "7:30am") · End Time (Text) · Location (Text) · Map Link (URL) · Category (Select: School, Enrichment, Movement, Medical, Family, Other) · Recurrence (Select: Weekly, Bi-weekly, Monthly, Per Term, One-off) · Term (Multi-select: Term 1, Term 2, Term 3, Term 4, School Holiday, Year-round) · Items to Bring (Text) · Pickup By (Relation → Household Members) · Vendor (Relation → Vendors) · Next Session (Date — auto-updated to next upcoming occurrence) · Status (Select: Active, Paused, Cancelled, Needs Family Input) · Question for Family (Text) · Calendar Event ID (Text — hidden, recurring series ID) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Medical Records
-One row per visit or medical event. Linked to Vendors and Insurance Policies.
-Columns: Record (Title) · Member (Relation → Household Members) · Clinic (Relation → Vendors) · Insurance Policy (Relation → Insurance Policies) · Date (Date) · Type (Select: Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Observation, Other) · Diagnosis / Notes (Text) · Amount (Number) · Insurance Claim (Select: Not Applicable, Pending, Submitted, Approved, Rejected) · Follow-up Date (Date) · Follow-up Notes (Text) · Receipt (File) · Status (Select: Logged, Needs Family Input, Resolved) · Question for Family (Text) · Calendar Event ID (Text — hidden, for follow-up calendar event) · Last Synced (Date — hidden) · Notes (Text)
+One row per visit or medical event. Linked to Vendors, Insurance Policies, Documents, and Household Tracker.
+Columns: Record (Title) · Member (Relation → Household Members) · Clinic (Relation → Vendors) · Insurance Policy (Relation → Insurance Policies) · Document Link (Relation → Documents, dual — back-relation of Documents' Medical Record Link) · Household Tracker Link (Relation → Household Tracker, dual — back-relation of Household Tracker's Medical Record Link) · Date (Date) · Type (Select: Consultation, Vaccination, Specialist Referral, Emergency, Annual Check, Invoice, Dental, Observation, Other) · Diagnosis / Notes (Text) · Amount (Number) · Insurance Claim (Select: Not Applicable, Pending, Submitted, Approved, Rejected) · Follow-up Date (Date) · Follow-up Notes (Text) · Receipt (File) · Status (Select: Logged, Needs Family Input, Resolved) · Question for Family (Text) · Calendar Event ID (Text — hidden, for follow-up calendar event) · Last Synced (Date — hidden) · Notes (Text)
 
 ### Payments
 One row per confirmed payment. Linked to Household Tracker and Household Members.
@@ -374,18 +374,20 @@ In Claude Desktop:
    - `context/email-workflow.md`
    - `context/vendor-lookup.md`
    - `context/store-lookup.md`
-   - `context/member-expiry.md`
+   - `context/document-watch.md`
    - `context/document-vault-workflow.md`
    - `context/self-resolution.md`
    - `context/calendar-reconciliation.md`
    - `context/parent-instructions.md`
+   - `context/medical-crosslink.md`
+   - `context/personnel-lookup.md`
 
 There is no project folder to browse to and no CLAUDE.md auto-load — this project has no
 filesystem access to the repo at all. Everything it knows comes from the Instructions field and
 the uploaded knowledge files above.
 
 Confirm by typing: `What files have you loaded?`
-Claude should list variables.md and the ten context files. Household composition is read live
+Claude should list variables.md and the twelve context files. Household composition is read live
 from Notion, not loaded from any file.
 
 Both parents' phone apps (Step 14) will see this same project once it exists.

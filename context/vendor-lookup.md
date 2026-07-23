@@ -71,9 +71,12 @@ Only runs if Billing Currency or Typical Amount is set in the Vendors database. 
 
 ## Step V4 — New vendor protocol
 
-Triggered when a vendor is confirmed as new (not in the table).
+Triggered when a vendor is confirmed as new by the client (via Step V2's halt-and-ask), OR when a
+non-blocking caller needs a stub row without gating on client confirmation first (e.g.
+triage-logic.md's Reminder/Task domain, when a reminder names an unresolved person or service and
+the calling context has already decided not to block on resolving it — see that file).
 
-Ask the client to provide:
+**Client present in chat:** ask the client to provide:
 - Canonical vendor name
 - Category (Bills / Subscriptions / School / Enrichment / Movement / Medical / Insurance / Household / Government)
 - UEN / PayNow (if known)
@@ -81,7 +84,17 @@ Ask the client to provide:
 - Typical Amount (if known)
 - Billing Currency (if known — defaults to DEFAULT_CURRENCY from variables.md if not set)
 
-Create a new row in VENDOR_DATABASE with Status: Active.
-Then re-run the lookup (Step V1) to confirm the row was created, and proceed with intake.
+Create a new row in VENDOR_DATABASE with `Status: Active`.
 
-Partial entries are acceptable — client can complete the record later. Minimum required to proceed: canonical name and category.
+**Unattended, or no client to ask:** create the row anyway, using whatever is extractable from the
+source — canonical name is the only hard requirement; infer Category if confidently signalled by
+context, else leave it blank rather than guess. `Status: Needs Family Input`,
+`Question for Family = "New vendor '[name]' — please confirm category and any known details
+(UEN/PayNow, typical amount)."` This mirrors self-resolution.md SR4-N's unattended branch. (A
+similar ad hoc version is already inline in morning-scan.template.md Step 3 for the unmatched-bill
+case — that one is untouched by this change and keeps writing its question onto the Tracker row
+rather than a Vendor stub; reconciling the two is a separate, later cleanup.)
+
+Either branch: re-run the lookup (Step V1) to confirm the row was created, and proceed with intake.
+
+Partial entries are acceptable — client can complete the record later. Minimum required to proceed: canonical name (plus category, when a client is present to give it).

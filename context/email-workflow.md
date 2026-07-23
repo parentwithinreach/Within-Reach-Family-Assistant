@@ -29,6 +29,7 @@ Read from variables.md before executing.
 | GMAIL_TO_DRIVE_LABEL | Gmail label the Apps Script applies to a message once its attachments are filed (default: `WR-Filed`) — informational only, this workflow does not need to check it |
 | PARENT1_EMAIL | Parent 1's email address — used in Step 0C to detect parent-authored instructions |
 | PARENT2_EMAIL | Parent 2's email address (optional) — same use as PARENT1_EMAIL |
+| MEDICAL_DATABASE_URL | Collection URL for Medical Records — used by Step 5c when Vendor Category = Medical |
 
 ---
 
@@ -176,14 +177,24 @@ Assign exactly one type. Use subject line as primary signal; fall back to body.
 | **Form / Admin** | Submission deadline, paperwork, registration |
 | **Schedule** | New class or event timetable establishing a recurring cadence (e.g. enrolment confirmation, term timetable) |
 | **Schedule Change** | Update, venue change, or cancellation to an existing schedule — no payment |
-| **Document** | A new or renewed identity, insurance, tenancy, enrolment, or medical document delivered as an attachment (passport, IC/NRIC, work permit, insurance policy, tenancy agreement, enrolment letter, service contract, medical report, vaccination record, referral letter). Not the same as an expiry *notice* about a document — a notice with no attached document is Renewal or Reminder instead, handled by `context/member-expiry.md`. A clinic bill with an amount due and no report content is Payment, not Document. |
+| **Document** | A new or renewed identity, insurance, tenancy, enrolment, or medical document delivered as an attachment (passport, IC/NRIC, work permit, insurance policy, tenancy agreement, enrolment letter, service contract, medical report, vaccination record, referral letter). Not the same as an expiry *notice* about a document — a notice with no attached document is Renewal or Reminder instead, handled by `context/document-watch.md`. A clinic bill with an amount due and no report content is Payment, not Document. |
+| **Health Observation** | A reading or health event with no formal document behind it — blood pressure, temperature, fever, blood sugar, weight, a symptom description, a photo of a monitor/thermometer display. A clinic-issued report or lab result is Document, not this. |
 
 If a single email contains both a schedule and a payment (e.g. an enrolment confirmation with fees), treat as two separate items: one Schedule, one Payment. Process each independently through the remaining steps.
+
+**Cross-cutting personnel check:** regardless of Type, if the email names a professional contact
+(therapist, tutor, coach, teacher, school friend) not yet on file, read
+`context/personnel-lookup.md` and run it in parallel with the item's normal processing below — this
+never blocks or changes the primary item.
 
 **For Document type:** skip Steps 2B–7 below. Execute `context/document-vault-workflow.md` Steps 1–8
 against the email content and the Drive-filed attachment located in Step 1 — that workflow handles
 its own Drive routing and creates its row in the Documents database (not Household Tracker). Return
 to Step 0 for the next email once it completes.
+
+**For Health Observation type:** skip Steps 2B–7 below. Execute
+`context/document-vault-workflow.md` Steps O1–O5 (observation mode) against the email content.
+Return to Step 0 for the next email once it completes.
 
 ---
 
@@ -306,6 +317,14 @@ Create a row in NOTION_DATABASE (Household Tracker). Use these exact property na
 **Source is not a Notion property.** The extracted vendor name feeds the Bill title and the Vendor relation — it does not map to any standalone field. After creating the row, link it to the Vendor record by adding the new row to the Vendor's "Tracker Entries" relation.
 
 **Payment Method and Card Used are not Household Tracker fields.** They live in the Payments database and are filled only on payment confirmation — do not set them here.
+
+---
+
+## Step 5c — Medical cross-link
+
+If the Vendor resolved in Step 2B has `Category = Medical`: read `context/medical-crosslink.md` and
+execute Steps MC1–MC4 against the row just created in Step 5b. Skip entirely for any other vendor
+category.
 
 ---
 

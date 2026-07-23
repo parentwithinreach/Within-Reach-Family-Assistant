@@ -77,7 +77,7 @@ Assign exactly one Document Type from the following list. Match to the select op
 | **LTVP** | "Long-Term Visit Pass", "LTVP" |
 | **FIN** | Foreign Identification Number card — standalone FIN document |
 | **Insurance Policy** | Policy schedule, certificate of insurance, coverage summary |
-| **Medical Record** | Referral letter, discharge summary, vaccination record, lab results, specialist report, medical certificate. *Not* a clinic bill with an amount due and no report content — that is Money Management (triage routes it to the Household Tracker), not a vault document. A document that is both (e.g. a specialist report with an attached invoice) is two items: Medical Record here, Payment via Money Management. |
+| **Medical Record** | Referral letter, discharge summary, vaccination record, lab results, specialist report, medical certificate. *Not* a clinic bill with an amount due and no report content — that is Money Management (triage routes it to the Household Tracker), not a vault document; that path still reaches Medical Records via `context/medical-crosslink.md`, called from whatsapp-workflow.md/email-workflow.md once the Tracker row is logged. A document that is both (e.g. a specialist report with an attached invoice) is two items: Medical Record here, Payment via Money Management. |
 | **Tenancy Agreement** | Rental contract, lease agreement, landlord/tenant signatures |
 | **Enrolment Letter** | School acceptance, enrolment confirmation, student ID letter |
 | **Service Contract** | Maintenance contract, service agreement, SLA document |
@@ -91,7 +91,7 @@ If you cannot confidently classify: use **Other** and write the reason in Notes.
 
 Match the document to a household member.
 
-1. Look for a name printed on the document. Query MEMBERS_DATABASE_URL to find the matching row.
+1. Look for a name printed on the document. Run `context/self-resolution.md` SR4 against it (matches Full Name, Chinese Name, and Alias — not a bare exact-Full-Name query).
 2. If the name matches exactly: use that member as Holder.
 3. If the name is **clear but has no Members row** (the document plainly belongs to a specific person — their name is printed on it — who isn't in the database yet, e.g. a grandparent's first document): run `context/self-resolution.md` SR4-N (new member protocol). It creates the Members row — confirmed with the client when present, `Status = Needs Family Input` when unattended — so Holder can link now instead of dead-ending. Use the new row as Holder.
 4. If the name is genuinely ambiguous or absent:
@@ -247,13 +247,25 @@ If Document Type = Insurance Policy:
 **Medical Record cross-link:**
 If Document Type = Medical Record:
 
-1. **Resolve the Clinic as a Vendor first.** Read `context/vendor-lookup.md` and run Steps V1–V2 against the clinic/hospital/practitioner name on the document, same as any other vendor:
+1. **Resolve the Clinic as a Vendor first.** Read `context/vendor-lookup.md` and run Steps V1–V2 against the clinic or hospital *organization* named on the document, same as any other vendor:
    - Exact match: use the canonical Vendor row.
    - No match: run Step V4 (new vendor protocol) to create one — Category = Medical. Do not leave the Clinic relation pointing at nothing.
 
+1b. **If the document also names an individual practitioner** distinct from the clinic itself
+   (a specialist report or referral letter signed "Dr Lim, SBCC Clinic" — Dr Lim is the individual,
+   SBCC is the Vendor resolved in step 1): read `context/personnel-lookup.md` and run it against the
+   practitioner's name, `Role = Other` (Personnel's Role list has no Doctor option; do not force one
+   of the existing options). Link the resolved/created Personnel row's `Vendor [Primary]` to this
+   Clinic Vendor **only if `Vendor [Primary]` is currently empty — do not overwrite an existing
+   value**. If `Vendor [Primary]` is already set to a different vendor, link this Clinic Vendor via
+   `Vendor [Secondary]` instead (leave unchanged if Secondary is also already occupied — note the
+   conflict in the Personnel row's Notes rather than dropping it). Also link its `Household Members`
+   relation to the Holder from Step 3. This never blocks the cross-link — proceed to step 2
+   regardless of whether Personnel resolution completes.
+
 2. Query MEDICAL_DATABASE_URL for an existing row where Clinic matches (the resolved Vendor from step 1) and Date matches the visit/document date.
 
-3. **If found:** the visit is already logged — update that row rather than duplicating: set `Receipt` to the Drive URL from Step 6 if empty, append anything new the document adds to `Diagnosis / Notes`, write today's date to `Last Synced`.
+3. **If found:** the visit is already logged — update that row rather than duplicating: set `Receipt` to the Drive URL from Step 6 if empty, append anything new the document adds to `Diagnosis / Notes`, write today's date to `Last Synced`, and set `Document Link` to this Documents row if not already linked.
 
 4. **If not found: create the Medical Records row** — do not just flag it. Extract what's stated in the document (leave blank if not present, never guess):
 
@@ -270,16 +282,32 @@ If Document Type = Medical Record:
    | Follow-up Date | If stated |
    | Follow-up Notes | If stated |
    | Receipt | Google Drive URL from Step 6 |
+   | Document Link | Relation back to this Documents row |
    | Status | `Logged` |
    | Last Synced | Today's date |
 
-5. **Cross-reference via Notes, not a relation:** the schema has no relation between the Documents and Medical Records databases. Append to the Documents row's Notes: `Medical Records entry: [Record title]`, and to the Medical Records row's Notes: `Filed in Documents: [Document Name]`.
+5. **Link via relation:** set the Documents row's `Medical Record Link` property to this Medical Records row. The dual relation keeps the Medical Records row's `Document Link` in sync automatically — no manual Notes cross-reference needed.
 
 6. **If a Follow-up Date was set:** create a single event on that date on CALENDAR_MEDICAL, titled `Follow-up: [Record title]`, and write the returned event ID to the Medical Records row's `Calendar Event ID`. (Document Watch does not cover medical follow-ups — this is the only place the reminder gets created.)
 
+   **Description** — same principle as `document-watch.md`'s renewal alerts (put the details a
+   parent needs in the event itself, not just a pointer to Notion), scaled to what a medical
+   record actually holds:
+   ```
+   Follow-up for [Member] — [Type], originally seen [Date] at [Clinic].
+
+   [Diagnosis / Notes — the original visit's findings, verbatim, if any]
+
+   Follow-up notes: [Follow-up Notes — if set, else omit this line]
+
+   Full record: [Notion page URL for this Medical Records row]
+   ```
+   Omit the `Diagnosis / Notes` or `Follow-up notes` blocks entirely if those fields are blank —
+   do not print an empty label.
+
 7. **If genuinely insufficient information to create a meaningful row**: fall back to flagging — `⚠ Not enough information to create a Medical Records row — [what's missing]. Document filed; add the visit manually.` This should now be rare: a named-but-missing member is handled by SR4-N in Step 3 (the row exists by the time this branch runs), so this fallback is only for documents where the member genuinely cannot be identified at all.
 
-**Calendar Event IDs field:** leave blank — Document Watch (member-expiry.md) creates the expiry alerts automatically on the next 5am scan once the Expiry Date is set.
+**Calendar Event IDs field:** leave blank — Document Watch (document-watch.md) creates the expiry alerts automatically on the next 5am scan once the Expiry Date is set.
 
 ---
 
@@ -321,7 +349,7 @@ For health readings and observations that arrive with no formal document behind 
 
 - **Member name** — who the reading is about. Required; see O2.
 - **Observation** — the measurement or event, with values and units as stated ("BP 150/95", "temp 38.6°C", "vomited twice"). Record exactly what was said; never normalise, interpret, or assess a value.
-- **Date/time** — when it was taken. Convert relative references ("this morning", "last night") using today's date; default to today if unstated.
+- **Date/time** — when it was taken. Convert relative references to the date they actually refer to: "this morning" / "just now" / "today" → today's date; "last night" / "yesterday" → the previous calendar day. Default to today only if genuinely unstated.
 - **Context** — anything else stated (after medication, before breakfast, right arm).
 
 If the member cannot be identified at all ("BP was 150/95" with no name and no thread/chat context resolving who): ask — `Whose reading is this?` Do not log until answered. An observation without a member is meaningless.
@@ -330,7 +358,7 @@ If the member cannot be identified at all ("BP was 150/95" with no name and no t
 
 The observation links to the household member via the Medical Records `Member` relation (→ Household Members, dual — the row also appears under that member's "Medical Records" back-relation in the Members database). This relation is **mandatory for observation rows**: an observation is only useful attached to a person, so no row is written until the relation can link.
 
-1. Run `context/self-resolution.md` SR4 against the name (Full Name and Chinese Name; family references like "Ah Ma" resolve via Role — a sole Grandparent row matches silently).
+1. Run `context/self-resolution.md` SR4 against the name (matches Full Name, Chinese Name, and Alias — "Ah Ma" resolves directly if set as an Alias; fall back to Role-based resolution, e.g. a sole Grandparent row, only when no Alias match exists).
 2. **No Members row exists:** run SR4-N (new member protocol) — the family naming the person in a health context is a clear household-member identification. The created row (confirmed, or `Needs Family Input` unattended) becomes the relation target.
 3. Two or more plausible members (e.g. "Ah Ma" with two grandmothers on file): ask which one. Do not guess and do not log until resolved.
 
@@ -353,7 +381,20 @@ The observation links to the household member via the Medical Records `Member` r
 
 ### Step O4 — Follow-up (only if asked)
 
-If the client asks for a re-check reminder ("remind me to check again tomorrow"): set `Follow-up Date`, create a single event on CALENDAR_MEDICAL titled `Follow-up: [Record title]`, and write the event ID to the row's `Calendar Event ID` — same mechanism as the Medical Record cross-link step 6. Do not create follow-ups unprompted, and never comment on whether a reading is normal, high, or concerning — logging, not assessment.
+If the client asks for a re-check reminder ("remind me to check again tomorrow"): set `Follow-up Date`, create a single event on CALENDAR_MEDICAL titled `Follow-up: [Record title]`, and write the event ID to the row's `Calendar Event ID` — same mechanism as the Medical Record cross-link step 6, including a populated description (not just the title). Do not create follow-ups unprompted, and never comment on whether a reading is normal, high, or concerning — logging, not assessment.
+
+**Description** — observation rows have no Clinic (Step O3 leaves it blank by design for home
+readings), so the template is a variant of Step 7.6's, built from what an observation row actually
+holds:
+```
+Follow-up for [Member] — re-check of [Observation, verbatim, e.g. "BP 150/95"] logged [Date].
+
+[Any context noted at the time — after medication, right arm, etc., if present]
+
+Full record: [Notion page URL for this Medical Records row]
+```
+Never add an assessment of the reading here either — the description repeats what was logged, it
+does not interpret it.
 
 ### Step O5 — Confirm
 

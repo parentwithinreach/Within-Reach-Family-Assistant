@@ -11,11 +11,13 @@
 #    - context/email-workflow.md
 #    - context/vendor-lookup.md
 #    - context/store-lookup.md
-#    - context/member-expiry.md
+#    - context/document-watch.md
 #    - context/document-vault-workflow.md
 #    - context/self-resolution.md
 #    - context/calendar-reconciliation.md
 #    - context/parent-instructions.md
+#    - context/medical-crosslink.md
+#    - context/personnel-lookup.md
 #
 # VARIABLE SOURCES:
 # - [DASHBOARD_NAME], [HOUSEHOLD_NAME], [EMAIL_FORWARDING_ADDRESS] → from variables.md

@@ -39,7 +39,7 @@ context/
   self-resolution.md             — pre-question DB sweep rules
   vendor-lookup.md               — vendor matching utility
   store-lookup.md                — store matching utility (Stores DB)
-  member-expiry.md               — document expiry check utility
+  document-watch.md              — document expiry check utility
   calendar-reconciliation.md     — recurring-bill calendar/vendor reconciliation
 skills/
   dispatch/                      — client-facing Dispatch instructions template

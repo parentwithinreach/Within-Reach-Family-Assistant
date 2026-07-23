@@ -2,6 +2,55 @@
 
 ---
 
+## 2026-07-22 (session 17)
+
+### Documents/Household Tracker ↔ Medical Records — Notes-text cross-links replaced with real relations
+
+**Problem:** `document-vault-workflow.md` Step 7 and `medical-crosslink.md` Step MC3 linked Medical
+Records to Documents and to Household Tracker by writing matching free-text into each side's
+`Notes` field ("Medical Records entry: [Record title]" / "Filed in Documents: [Document Name]" /
+"Filed in Household Tracker: [Bill title]"), because no relation existed between those databases.
+Two independent text fields with no structural guarantee they stay in sync — the exact
+copy-instead-of-link failure mode the rest of the schema avoids everywhere else (Vendor,
+Insurance, Member are all real relations).
+
+**Changes — live Notion schema (Aiwen's Dashboard workspace):**
+- Documents gains `Medical Record Link` → Medical Records (dual)
+- Household Tracker gains `Medical Record Link` → Medical Records (dual)
+- Medical Records gains the two dual back-relations: `Document Link`, `Household Tracker Link`
+
+**Changes — workflow docs, now linking via relation instead of appending Notes text:**
+- `context/document-vault-workflow.md` Step 7 (Medical Record cross-link)
+- `context/medical-crosslink.md` Step MC3
+- `clients/Aiwen's Dashboard — July 2026/morning-scan-instructions.md` Step 6B (deployed instance —
+  was independently duplicating medical-crosslink.md's logic; updated in place, not yet
+  consolidated to reference the shared file — still open)
+
+**Changes — onboarding schema docs, so future builds include these relations from the start:**
+- `setup/operator-runbook.md` — Documents, Household Tracker, Medical Records column lists
+- `setup/notion-database-build.md` — same three sections, plus back-relations line
+
+**Notes-dupe cleanup:** searched all three databases (Documents, Household Tracker, Medical
+Records) for the old cross-reference text pattern — zero rows found using it. The workflow steps
+that would have written it apparently never fired against a row that survived to today (Medical
+Records' visit history here is a bulk import, not workflow-generated), so there was nothing to
+strip. Did find and fix a different, unrelated issue while checking: two pairs of Medical Records
+rows shared an identical title (`Evan - KKH (2025-02-24)`, `Bryan - KKH (2025-02-24)`) — on
+inspection these are distinct real visits (different Amount, different Notes), not duplicates, so
+not deleted. Retitled with `A`/`B` suffixes to match the disambiguation convention already used
+elsewhere in this database (e.g. `... (2020-08-24) A` / `... (2020-08-24) B`).
+
+**Open finding — orphaned build log:** `log/resolved-actions.md` (130 lines, last entry
+2026-06-25) is not referenced by any file in the repo — not this changelog, not CLAUDE.md, not
+README. `setup/changelog.md` (this file) is the one actually wired in (referenced from README.md,
+operator-runbook.md, notion-database-build.md, mcp-packages.md, coherence-check/SKILL.md) and the
+one with the current entry. Neither file is in CLAUDE.md's "On every session start" list, so even
+the wired-in one isn't automatically read at session start. Not resolved this session — flagging
+for a decision: merge resolved-actions.md's unique content into this file and remove it, or keep
+both for a reason not yet documented.
+
+---
+
 ## 2026-07-21 (session 16)
 
 ### Store lookup utility — Stores DB had no fuzzy-match counterpart to vendor lookup

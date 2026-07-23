@@ -42,7 +42,7 @@ Unlike vendor lookup, do not filter on Status — a store row sitting at `Needs 
 
 ## Step S1.5 — Self-resolution before surfacing any question
 
-Before applying any match result that would require client input, run context/self-resolution.md — SR8 (Household Essentials) in particular. An item's `Primary Store` relation, or a Gift Tracker row's `Where to Buy`, may resolve which store is meant without asking. Only proceed to ask the client if the sweep does not resolve it.
+Before applying any match result that would require client input, run context/self-resolution.md — SR8 (Household Essentials) in particular, to check whether the item is already on the essentials list. Only proceed to ask the client if the sweep does not resolve it.
 
 ---
 

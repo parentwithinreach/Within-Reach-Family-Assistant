@@ -160,7 +160,8 @@ function fileAttachmentsToDrive() {
         // image is already safely filed above, and a missing OCR companion
         // just means Phase 2 falls back to email-body text for this item,
         // same as any other unreadable attachment.
-        if (attachments[a].getContentType().indexOf('image/') === 0) {
+        var contentType = attachments[a].getContentType();
+        if (contentType && contentType.indexOf('image/') === 0) {
           try {
             ocrImageAttachment_(attachments[a], messageId, folder);
           } catch (err) {

@@ -89,7 +89,7 @@ This file names every agent in the system, defines what it does, when it runs, a
 - Skip stages already created — no duplicate alerts
 - Route to correct sub-calendar by document type (Family for passports/ICs, Household for work permits/passes)
 
-**Instructions:** `context/member-expiry.md`
+**Instructions:** `context/document-watch.md`
 
 ---
 
@@ -145,6 +145,14 @@ These are not standalone agents — they are called by other agents.
 Called by Dispatch and Morning Scan before logging any payment, renewal, or receipt. Matches the extracted sender name to the canonical vendor in Vendors. Returns the canonical name, UEN, payment link, typical amount, and preferred card. Halts if no match is found.
 
 **Instructions:** `context/vendor-lookup.md`
+
+### Personnel Lookup
+Called whenever a workflow encounters a named contact who is neither a household member nor a
+vendor organization — a therapist, tutor, coach, teacher, or a child's school friend. Matches
+against Personnel; auto-fills Role, Phone, Email, and linked Vendor/Household Member. Never blocks
+the calling workflow — enrichment, not a gate, same as Store Lookup.
+
+**Instructions:** `context/personnel-lookup.md`
 
 ### Triage Logic
 Called by Dispatch at the start of every WhatsApp or shared-input session. Classifies each item into a domain (Money Management, Family Ops, Document Vault, Phase 2), then routes to the appropriate workflow. Handles multi-item inputs by classifying each item independently.

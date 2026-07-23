@@ -133,11 +133,13 @@ Next steps:
        - context/email-workflow.md
        - context/vendor-lookup.md
        - context/store-lookup.md
-       - context/member-expiry.md
+       - context/document-watch.md
        - context/document-vault-workflow.md
        - context/self-resolution.md
        - context/calendar-reconciliation.md
        - context/parent-instructions.md
+       - context/medical-crosslink.md
+       - context/personnel-lookup.md
   3. Connect Notion, Google Calendar, Gmail, and Drive in the Claude app using the client's own
      account (managed connectors — Settings → Connectors. No GCP project or credentials needed.)
   4. Install the Gmail-to-Drive Apps Script (tools/gmail-to-drive/) in the client's Google account

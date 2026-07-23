@@ -34,7 +34,7 @@ Read every file listed in the checklist below in full before drawing any conclus
 12. `context/parent-instructions.md`
 13. `context/vendor-lookup.md`
 14. `context/store-lookup.md`
-15. `context/member-expiry.md`
+15. `context/document-watch.md`
 16. `context/document-vault-workflow.md`
 17. `context/self-resolution.md`
 18. `context/calendar-reconciliation.md`
@@ -110,7 +110,7 @@ Check:
 
 Flag any broken reference:
 ```
-[MISSING FILE] CLAUDE.md references context/member-expiry.md — file exists ✓
+[MISSING FILE] CLAUDE.md references context/document-watch.md — file exists ✓
 [MISSING FILE] skills/dispatch/SKILL.md — referenced by onboard-client but does not exist in main branch (found in worktree vigorous-swirles-449aef only)
 ```
 
@@ -186,7 +186,7 @@ For each tool call found in:
 - `context/email-workflow.md`
 - `context/parent-instructions.md`
 - `context/document-vault-workflow.md`
-- `context/member-expiry.md`
+- `context/document-watch.md`
 - `skills/morning-scan/morning-scan.template.md`
 - `skills/dispatch/dispatch.template.md`
 

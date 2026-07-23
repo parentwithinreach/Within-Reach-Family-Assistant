@@ -25,6 +25,17 @@ Run the full sweep before surfacing any question. If the sweep resolves the ambi
 
 ---
 
+## Query mode
+
+Every SR below is a Notion lookup. Which query tool executes it matters as database count and daily scan volume grow — the two Notion query mechanisms carry different limits:
+
+- Default to `notion-query-database-view` (a saved view's filters/sorts) whenever the match can be expressed as a fixed filter — e.g. "Status = Pending," "Status = Needs Family Input." View-mode queries fall under Notion's standard per-second API limit only, the same across all plans.
+- Use `notion-query-data-sources` in SQL mode only when the sweep needs fuzzy or parameterized matching that no saved view can express — most "Search by X (fuzzy match)" steps below (SR1, SR5, SR9, and the Alias/Chinese Name matching in SR4) fall into this category by necessity. Single-data-source SQL queries carry an *additional* hourly rate limit on Free and Plus Notion plans, on top of the standard per-second limit.
+- Never join multiple data sources in a single SQL query. Cross-data-source SQL requires an Enterprise plan with Notion AI and is unavailable on Free/Plus regardless of call volume — not throttled, blocked outright. Keep each SR as a separate per-database query, matching the SR1–SR9 structure below; do not "optimize" by combining two DBs into one query.
+- If Notion API errors surface in the operator log mid-scan — especially on high-email-count mornings that trigger many SR sweeps in a short window — suspect the SQL-mode hourly cap before assuming a broken query. The fix is reducing SQL-mode call volume within the hour (e.g., caching a sweep's result for reuse across items in the same scan rather than re-querying), not retrying the same call.
+
+---
+
 ## Sweep order
 
 Query databases in this order. Stop as soon as the ambiguity is resolved.
@@ -64,8 +75,8 @@ For payment method, card used, or "who paid" questions:
 For member identity, sender attribution, pickup person, or notification routing questions:
 
 - Query all rows
-- Match by name (check both `Full Name` and `Chinese Name` — a message or document may reference a
-  member by either), contact number, or role
+- Match by name (check `Full Name`, `Chinese Name`, and `Alias` — a message or document may
+  reference a member by any of the three), contact number, or role
 - Resolves: who sent the message, who should be notified, who covers pickup on a given day
 
 For a child specifically, `Grade / Year` is an additional match signal — a school email whose subject
@@ -81,18 +92,29 @@ For pickup specifically:
 
 The one place this file creates rather than reads. Vendors have a new-vendor protocol (vendor-lookup V4) and Stores a new-store protocol (store-lookup S3); this is the Household Members equivalent. Without it, any row that requires a Member relation for a person not yet in the database dead-ends — the relation has nothing to point at, and answering the flag later still can't complete the link.
 
-**Trigger — both conditions must hold:**
+**Trigger — either path fires:**
+
+**Path A — attached to another row.** Both conditions must hold:
 1. A workflow is writing or updating a row that requires a Member relation (Documents `Holder`, Medical Records `Member`, Payments `Paid By`, Schedule `Child`, Tracker `Member`), AND
-2. The content clearly identifies the person as a **household member** (a document held in their name, a family reference like "Ah Ma" or "Grandpa Tan", a possessive from the family — "my mum's"), but SR4 finds no row under Full Name or Chinese Name.
+2. The content clearly identifies the person as a **household member** (a document held in their name, a family reference like "Ah Ma" or "Grandpa Tan", a possessive from the family — "my mum's"), but SR4 finds no row under Full Name, Chinese Name, or Alias.
+
+**Path B — bare relational claim, no attached row.** The content makes a direct relational claim about a named person using a **family** role word matching the Household Members `Role` select (Parent, Child, Grandparent, Helper, Other-if-clearly-family) — "Gong gong is grandparent," "call her Ah Ma," "my sister is coming to help with pickup" — with no other item attached, and SR4 finds no row under Full Name, Chinese Name, or Alias. This path exists because a bare "here's a new person" instruction has no calling row to dead-end on — without it, the mention is silently unprocessable rather than flagged.
+
+Both paths exclude professional/non-family roles — see the Personnel redirect below.
 
 Never trigger from a passing mention. Names inside vendor content — a teacher, a doctor, an agent, a sender signature — are not household members; a person merely named in a document is not its holder. If it is unclear whether the person lives in this household's orbit, ask; do not create.
 
+A relational claim naming a **professional** role (teacher, tutor, coach, therapist, doctor) rather
+than a **family** role (parent, grandparent, helper) is not a Household Members case at all — run
+context/personnel-lookup.md (SR9) instead. "Gong gong is grandparent" is SR4-N; "Mrs Tan is Ellie's
+teacher" is Personnel.
+
 **Client present in chat:** confirm before creating:
 `[Name] isn't in Household Members. Add them? What's their role — Parent / Child / Grandparent / Helper / Other?`
-On confirmation, create the row: `Full Name` (and `Chinese Name` if that's how they were referenced), `Role`, any other fields stated (Date of Birth, Contact Number), `Status: Active`.
+On confirmation, create the row: `Full Name` (and `Chinese Name` and/or `Alias` if that's how they were referenced — a nickname or address term like "Gong Gong" or "Ah Ma" is `Alias`, not `Full Name`, if a fuller or more formal name was also given), `Role`, any other fields stated (Date of Birth, Contact Number), `Status: Active`.
 
 **Unattended (morning scan) or client gives no detail:** create the row anyway so the blocked relation can link now rather than dead-ending:
-- `Full Name` = the name as identified; `Role` if confidently inferable from context (a Work Permit holder is a Helper; "Ah Ma" is a Grandparent), else blank
+- `Full Name` = the name as identified (if only a nickname/address term is stated, use it as `Full Name` — do not leave the title blank waiting for a formal name that may never come); `Alias` = any additional nickname or address term also given; `Role` if confidently inferable from context (a Work Permit holder is a Helper; "Ah Ma" is a Grandparent), else blank
 - `Status: Needs Family Input`, `Question for Family = "New member '[Name]' added from [source] — confirm role and details (DOB, contact, notify preferences)."`
 
 **After creating:** re-run SR4 to confirm the row exists, link the blocked relation, and continue the calling workflow. Note in the calling row's Notes: `Member '[Name]' auto-added — pending family confirmation.`
@@ -135,6 +157,19 @@ For grocery or household supply questions:
 
 - Search by item name
 - Resolves: whether an item is already on the essentials list, standard quantity or brand
+
+---
+
+### SR9 — Personnel (PERSONNEL_DATABASE)
+
+For questions about a named therapist, tutor, coach, teacher, or school friend:
+
+- Search by Full Name (fuzzy) and Role
+- If matched: read Phone, Email, Role, linked Vendor, linked Household Members
+- Resolves: contact identity, which child or member they relate to, whether this is a new or
+  existing contact
+
+Full match-or-create protocol: context/personnel-lookup.md.
 
 ---
 

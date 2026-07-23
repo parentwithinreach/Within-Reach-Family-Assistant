@@ -29,6 +29,7 @@ Read from variables.md before executing.
 | SECOND_REMINDER_DAYS | Days before due date for second alert |
 | DEFAULT_CURRENCY | ISO currency code for the household's home currency (e.g. SGD) |
 | DRIVE_INVOICES_FOLDER | Google Drive folder ID where parsed attachments are filed |
+| MEDICAL_DATABASE_URL | Collection URL for Medical Records — used by Step 6c when Vendor Category = Medical |
 
 ---
 
@@ -188,6 +189,14 @@ Create a row in NOTION_DATABASE (Household Tracker). Use these exact property na
 
 ---
 
+## Step 6c — Medical cross-link
+
+If the Vendor resolved in Step 3 has `Category = Medical`: read `context/medical-crosslink.md` and
+execute Steps MC1–MC4 against the row just created in Step 6b. Skip entirely for any other vendor
+category.
+
+---
+
 ## Step 7 — Create calendar reminder
 
 | Type | Calendar | Action |
@@ -289,7 +298,7 @@ Flag any deviations or unclear fields on a separate line:
 
 ## When to set Status = `Needs Family Input`
 
-**Before triggering this status**, run context/self-resolution.md in full (SR1–SR8). The assistant must attempt to answer its own question from existing Notion data before asking the client. Only set `Needs Family Input` if the full sweep cannot resolve the ambiguity.
+**Before triggering this status**, run context/self-resolution.md in full (SR1–SR9). The assistant must attempt to answer its own question from existing Notion data before asking the client. Only set `Needs Family Input` if the full sweep cannot resolve the ambiguity.
 
 Any step that cannot proceed due to missing or ambiguous information — after the sweep — should:
 

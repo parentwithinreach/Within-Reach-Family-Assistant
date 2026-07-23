@@ -52,6 +52,7 @@ Step 10 for how it's collected into the daily digest.
 |---|---|---|
 | Full Name | Title | |
 | Chinese Name | Text | Name in Chinese characters, if applicable — checked during member matching (self-resolution.md SR4) alongside Full Name |
+| Alias | Text | Nickname or informal address term (e.g. "Gong Gong," "Ah Ma") — one per line if more than one. Checked during member matching (self-resolution.md SR4) alongside Full Name and Chinese Name. Added post-launch, confirmed real via a live production client's Notion workspace (same treatment as Personnel, session 13) — not designed speculatively. |
 | Grade / Year | Text | e.g. "P3", "K2" — school grade or year, child-specific. Used for member inference on emails whose subject contains only a grade tag, not the child's name (e.g. "K2 Mango Class — Excursion Form") |
 | Role | Select | Parent, Child, Grandparent, Helper, Other |
 | Date of Birth | Date | |
@@ -184,8 +185,9 @@ One row per document. Linked to Household Members.
 | Document Number | Text | Optional — sensitive numbers should live in 1Password instead |
 | Issue Date | Date | |
 | Expiry Date | Date | |
-| Status | Select | Valid, Expired, Renewed, Cancelled, Needs Family Input |
+| Status | Select | Valid, Expired, Cancelled, Needs Family Input |
 | Google Drive Link | URL | Or 1Password URL to the actual file |
+| Medical Record Link | Relation | → Medical Records — dual (other side: "Document Link" on Medical Records). **Not a back-relation — build this explicitly.** Links a filed Medical Record-type document to its Medical Records row (`context/document-vault-workflow.md` Step 7). |
 | Notes | Text | |
 | Question for Family | Text | Populated when Status = Needs Family Input |
 | Calendar Event IDs | Text | **Hidden** — 180/60/2 day alert event IDs |
@@ -259,6 +261,7 @@ Main intake log. One row per bill, reminder, receipt, or renewal.
 | Notes | Text | |
 | Vendor | Relation | → Vendors — dual (other side: "Tracker Entries" on Vendors). **Not a back-relation — build this explicitly.** Every workflow that logs a bill links it here (see `context/whatsapp-workflow.md` / `context/email-workflow.md`: "link it to the Vendor record by adding the new row to the Vendor's Tracker Entries relation") — without this field the logging step has nothing to link. |
 | Member | Relation | → Household Members — dual (other side: "Bills & Obligations" on Household Members). **Not a back-relation — build this explicitly**, same reasoning as Vendor above. |
+| Medical Record Link | Relation | → Medical Records — dual (other side: "Household Tracker Link" on Medical Records). **Not a back-relation — build this explicitly.** Set only for rows where the linked Vendor's Category = Medical (`context/medical-crosslink.md`). |
 
 **After Payments (database #10) exists, add one more field here:**
 
@@ -392,7 +395,7 @@ One row per visit or medical event. Links to Vendors and Insurance Policies.
 | Last Synced | Date | **Hidden** |
 | Notes | Text | |
 
-**Back-relations (auto-created):** Allergies (← Household Members "Allergies" — records linked as allergy documentation for a member)
+**Back-relations (auto-created):** Allergies (← Household Members "Allergies" — records linked as allergy documentation for a member), Document Link (← Documents "Medical Record Link"), Household Tracker Link (← Household Tracker "Medical Record Link")
 
 **Views to create after building the schema:**
 
