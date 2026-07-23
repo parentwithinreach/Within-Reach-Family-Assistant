@@ -56,7 +56,7 @@ prompts/
 setup/
   agents.md                      — agent roster (canonical reference for the product)
   operator-runbook.md            — operator setup guide (75–90 min per client)
-  notion-database-build.md       — full 14-database schema and dashboard build guide
+  notion-database-build.md       — full 15-database schema and dashboard build guide
   client-brief.md                — client-facing one-pager
   changelog.md                   — history of architecture decisions
 variables.template.md            — copy and fill per client → variables.md

@@ -1,4 +1,4 @@
-# Member Expiry Check — Shared Utility
+# Document Watch — Shared Utility
 
 Runs as part of the daily 5am scan. Queries the Documents database for upcoming document expiries and generates a three-stage reminder sequence: 6 months out, 60 days out, and 2 days out.
 

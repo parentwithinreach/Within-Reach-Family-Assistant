@@ -38,6 +38,8 @@ Read every file listed in the checklist below in full before drawing any conclus
 16. `context/document-vault-workflow.md`
 17. `context/self-resolution.md`
 18. `context/calendar-reconciliation.md`
+19. `context/medical-crosslink.md`
+20. `context/personnel-lookup.md`
 
 ### Setup and reference files
 19. `CLAUDE.md`
@@ -187,6 +189,8 @@ For each tool call found in:
 - `context/parent-instructions.md`
 - `context/document-vault-workflow.md`
 - `context/document-watch.md`
+- `context/medical-crosslink.md`
+- `context/personnel-lookup.md`
 - `skills/morning-scan/morning-scan.template.md`
 - `skills/dispatch/dispatch.template.md`
 

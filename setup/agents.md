@@ -17,7 +17,7 @@ This file names every agent in the system, defines what it does, when it runs, a
 **Tasks:**
 - Read `variables.md` from project knowledge at session start. Household composition is read live
   from the Household Members and Schedule Notion databases when needed, not pre-loaded.
-- Triage: classify each item into Money Management, Family Ops, Document Vault, or Phase 2 module
+- Triage: classify each item into Money Management, Family Ops, Document Vault, Health Observation, Reminder / Task, or Phase 2 module
 - Route to the appropriate sub-workflow (context files loaded from project knowledge)
 - Confirm each item in one line: what was logged, where, and what reminder was set
 
@@ -155,7 +155,7 @@ the calling workflow — enrichment, not a gate, same as Store Lookup.
 **Instructions:** `context/personnel-lookup.md`
 
 ### Triage Logic
-Called by Dispatch at the start of every WhatsApp or shared-input session. Classifies each item into a domain (Money Management, Family Ops, Document Vault, Phase 2), then routes to the appropriate workflow. Handles multi-item inputs by classifying each item independently.
+Called by Dispatch at the start of every WhatsApp or shared-input session. Classifies each item into a domain (Money Management, Family Ops, Document Vault, Health Observation, Reminder / Task, Phase 2), then routes to the appropriate workflow. Handles multi-item inputs by classifying each item independently.
 
 **Instructions:** `context/triage-logic.md`
 

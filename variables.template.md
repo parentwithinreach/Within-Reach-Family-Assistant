@@ -32,7 +32,7 @@ GIFT_TRACKER_DATABASE=Gift Tracker
 PERSONNEL_DATABASE=Personnel
 
 # RENEWAL_PROCEDURES_DATABASE — optional. Leave blank until this database is built in Notion.
-# Member expiry Step E2 will skip renewal procedure lookup until this is populated.
+# Document Watch Step E2 will skip renewal procedure lookup until this is populated.
 RENEWAL_PROCEDURES_DATABASE=
 
 # ─── Notion collection URLs ───────────────────────────────────────────────────
